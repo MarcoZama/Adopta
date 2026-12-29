@@ -165,7 +165,7 @@
                 },
                 "Validate_draft": {
                   "type": "If",
-                  "expression": "@and(equals(body('Get_communication')?['vm_communicationstatus'],100000000),not(empty(trim(coalesce(body('Get_communication')?['vm_title'],'')))),not(empty(trim(coalesce(body('Get_communication')?['vm_body'],'')))),or(empty(body('Get_communication')?['vm_link']),startsWith(toLower(coalesce(body('Get_communication')?['vm_link'],'')),'https://')),greater(ticks(coalesce(body('Get_communication')?['vm_scheduledat'],'1900-01-01T00:00:00Z')),ticks(utcNow())),greater(length(body('List_audiences')?['value']),0),less(length(body('List_audiences')?['value']),5000))",
+                  "expression": "@and(or(equals(body('Get_communication')?['vm_communicationstatus'],100000000),equals(body('Get_communication')?['vm_communicationstatus'],100000007)),not(empty(trim(coalesce(body('Get_communication')?['vm_title'],'')))),not(empty(trim(coalesce(body('Get_communication')?['vm_body'],'')))),or(empty(body('Get_communication')?['vm_link']),startsWith(toLower(coalesce(body('Get_communication')?['vm_link'],'')),'https://')),or(empty(body('Get_communication')?['vm_cardimage']),startsWith(toLower(coalesce(body('Get_communication')?['vm_cardimage'],'')),'https://'),startsWith(coalesce(body('Get_communication')?['vm_cardimage'],''),'data:image/')),or(equals(body('Get_communication')?['vm_showbranding'],false),empty(body('Get_communication')?['vm_cardbrandingimage']),startsWith(toLower(coalesce(body('Get_communication')?['vm_cardbrandingimage'],'')),'https://'),startsWith(coalesce(body('Get_communication')?['vm_cardbrandingimage'],''),'data:image/')),greater(ticks(coalesce(body('Get_communication')?['vm_scheduledat'],'1900-01-01T00:00:00Z')),ticks(utcNow())),greater(length(body('List_audiences')?['value']),0),less(length(body('List_audiences')?['value']),5000))",
                   "actions": {
                     "Check_each_audience": {
                       "type": "Foreach",
@@ -237,11 +237,42 @@
                             ]
                           }
                         },
-                        "Build_card": {
+                        "Card_format": {
                           "type": "Compose",
-                          "inputs": "@setProperty(json('{\"$schema\":\"http://adaptivecards.io/schemas/adaptive-card.json\",\"type\":\"AdaptiveCard\",\"version\":\"1.4\"}'),'body',union(createArray(addProperty(json('{\"type\":\"TextBlock\",\"size\":\"Large\",\"weight\":\"Bolder\",\"wrap\":true}'),'text',body('Get_communication')?['vm_title']),addProperty(json('{\"type\":\"TextBlock\",\"wrap\":true}'),'text',body('Get_communication')?['vm_body']),addProperty(json('{\"type\":\"ActionSet\"}'),'actions',union(createArray(addProperty(addProperty(json('{\"type\":\"Action.Submit\"}'),'title',outputs('Card_texts')?['more']),'data',addProperty(json('{}'),'msteams',addProperty(addProperty(json('{\"type\":\"messageBack\"}'),'displayText',outputs('Card_texts')?['more']),'text',outputs('Card_reference'))))),createArray(addProperty(addProperty(json('{\"type\":\"Action.Submit\"}'),'title',outputs('Card_texts')?['ignore']),'data',addProperty(json('{}'),'msteams',addProperty(addProperty(json('{\"type\":\"messageBack\"}'),'displayText',outputs('Card_texts')?['ignore']),'text',concat(outputs('Card_texts')?['ignoreText'],trim(coalesce(body('Get_communication')?['vm_title'],'')),'»')))))))),if(empty(trim(coalesce(body('Get_communication')?['vm_cardmessage'],''))),json('[]'),createArray(addProperty(json('{\"type\":\"TextBlock\",\"wrap\":true,\"spacing\":\"Medium\",\"separator\":true}'),'text',body('Get_communication')?['vm_cardmessage'])))))",
+                          "inputs": "@json(if(empty(body('Get_communication')?['vm_cardblocks']),'{}',body('Get_communication')?['vm_cardblocks']))",
                           "runAfter": {
                             "Card_reference": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Card_blocks": {
+                          "type": "Select",
+                          "description": "One TextBlock per paragraph; formatting is used only while it matches the plain text. The id keeps union from merging identical paragraphs.",
+                          "inputs": {
+                            "from": "@if(equals(replace(coalesce(outputs('Card_format')?['text'],''),decodeUriComponent('%0D'),''),replace(coalesce(body('Get_communication')?['vm_body'],''),decodeUriComponent('%0D'),'')),outputs('Card_format')?['blocks'],createArray(addProperty(json('{\"style\":\"normal\"}'),'text',body('Get_communication')?['vm_body'])))",
+                            "select": {
+                              "type": "TextBlock",
+                              "id": "@concat('b',guid())",
+                              "text": "@item()?['text']",
+                              "wrap": true,
+                              "size": "@if(equals(item()?['style'],'heading'),'Medium','Default')",
+                              "weight": "@if(equals(item()?['style'],'heading'),'Bolder','Default')",
+                              "color": "@if(equals(item()?['style'],'highlight'),'Accent','Default')",
+                              "spacing": "@if(equals(item()?['gap'],true),'Large','Default')"
+                            }
+                          },
+                          "runAfter": {
+                            "Card_format": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Build_card": {
+                          "type": "Compose",
+                          "inputs": "@setProperty(json('{\"$schema\":\"http://adaptivecards.io/schemas/adaptive-card.json\",\"type\":\"AdaptiveCard\",\"version\":\"1.4\"}'),'body',union(if(and(not(equals(body('Get_communication')?['vm_showbranding'],false)),not(empty(body('Get_communication')?['vm_cardbrandingimage']))),createArray(addProperty(addProperty(addProperty(json('{\"type\":\"Image\"}'),'url',body('Get_communication')?['vm_cardbrandingimage']),'size',if(equals(body('Get_communication')?['vm_cardbrandingtype'],'banner'),'Stretch','Small')),'altText','Logo o banner del cliente')),json('[]')),createArray(addProperty(json('{\"type\":\"TextBlock\",\"size\":\"Large\",\"weight\":\"Bolder\",\"wrap\":true}'),'text',body('Get_communication')?['vm_title'])),if(and(not(empty(body('Get_communication')?['vm_cardimage'])),not(equals(coalesce(body('Get_communication')?['vm_cardimageposition'],'before'),'after'))),createArray(addProperty(addProperty(json('{\"type\":\"Image\",\"size\":\"Stretch\"}'),'url',body('Get_communication')?['vm_cardimage']),'altText',coalesce(body('Get_communication')?['vm_cardimagealt'],''))),json('[]')),body('Card_blocks'),if(and(not(empty(body('Get_communication')?['vm_cardimage'])),equals(coalesce(body('Get_communication')?['vm_cardimageposition'],'before'),'after')),createArray(addProperty(addProperty(json('{\"type\":\"Image\",\"size\":\"Stretch\"}'),'url',body('Get_communication')?['vm_cardimage']),'altText',coalesce(body('Get_communication')?['vm_cardimagealt'],''))),json('[]')),createArray(addProperty(json('{\"type\":\"ActionSet\"}'),'actions',union(createArray(addProperty(addProperty(json('{\"type\":\"Action.Submit\"}'),'title',outputs('Card_texts')?['more']),'data',addProperty(json('{}'),'msteams',addProperty(addProperty(json('{\"type\":\"messageBack\"}'),'displayText',outputs('Card_texts')?['more']),'text',outputs('Card_reference'))))),createArray(addProperty(addProperty(json('{\"type\":\"Action.Submit\"}'),'title',outputs('Card_texts')?['ignore']),'data',addProperty(json('{}'),'msteams',addProperty(addProperty(json('{\"type\":\"messageBack\"}'),'displayText',outputs('Card_texts')?['ignore']),'text',concat(outputs('Card_texts')?['ignoreText'],trim(coalesce(body('Get_communication')?['vm_title'],'')),'»')))))))),if(empty(trim(coalesce(body('Get_communication')?['vm_cardmessage'],''))),json('[]'),createArray(addProperty(json('{\"type\":\"TextBlock\",\"wrap\":true,\"spacing\":\"Medium\",\"separator\":true}'),'text',body('Get_communication')?['vm_cardmessage'])))))",
+                          "runAfter": {
+                            "Card_blocks": [
                               "Succeeded"
                             ]
                           }
@@ -303,7 +334,7 @@
                                 "type": "SetVariable",
                                 "inputs": {
                                   "name": "message",
-                                  "value": "Messaggio troppo grande per Teams: riduci il testo."
+                                  "value": "Messaggio troppo grande per Teams: riduci il testo o l'immagine."
                                 }
                               }
                             }

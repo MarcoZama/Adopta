@@ -6,7 +6,7 @@ import profiles from "../deploy/editions.json" with { type: "json" };
 import { bindQuery, bindRecord, canonicalRecord, getEdition, nativeName } from "../shared/edition.ts";
 import { bindSources, tableService } from "../shared/power-apps.ts";
 import { filesUnder, readComponent, root, runSdk, validateSolution, walk } from "../deploy/validate-solution.mjs";
-import { evaluateWorkflow } from "./workflow-expression.mjs";
+import { buildCard } from "./workflow-expression.mjs";
 import { codeAppAssets } from "../deploy/prepare-solution.mjs";
 
 const id = "12345678-1234-1234-1234-123456789abc";
@@ -52,6 +52,9 @@ test("application component identities do not overlap; Italian identities remain
   const original = new Set(contents.it.match(guidPattern).map((value) => value.toLowerCase()));
   const english = new Set(contents.en.match(guidPattern).map((value) => value.toLowerCase()));
   assert.deepEqual([...original].filter((value) => english.has(value) && !shared.has(value)), []);
+  const optionSets = (xml) => [...xml.matchAll(/<optionset Name="([^"]+)"/g)].map((match) => match[1].toLowerCase());
+  const italianOptionSets = new Set(optionSets(contents.it));
+  assert.deepEqual(optionSets(contents.en).filter((name) => italianOptionSets.has(name)), []);
   for (const [oldId, newId] of Object.entries(identityMap.ids)) {
     assert.notEqual(newId, oldId);
     assert.equal(english.has(oldId), false, `Old application identity in EN: ${oldId}`);
@@ -134,9 +137,7 @@ test("scheduled card language is fixed by edition even for conflicting or absent
         [nativeName("vm_adoptacommunicationid", getEdition(edition))]: id,
         vm_title: "Original", vm_body: "Message", vm_cardmessage: "", vm_language: language,
       } }, outputs: {} };
-      for (const action of ["Card_texts", "Card_reference", "Build_card"]) {
-        context.outputs[action] = evaluateWorkflow(find(action).inputs, context);
-      }
+      buildCard((action) => find(action), context);
       const buttons = context.outputs.Build_card.body.find((item) => item.type === "ActionSet").actions;
       assert.equal(buttons[0].title, edition === "en" ? "Tell me more" : "Dimmi di più");
       assert.equal(buttons[0].data.msteams.text, `Adopta.Communication.v2|${edition}|${id}`);

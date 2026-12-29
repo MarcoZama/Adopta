@@ -21,9 +21,8 @@ import type { Notify } from "./lib/notify";
 
 export default function App() {
   const { branding, error } = useBranding();
-  // The default language of Adopta Setting applies only when neither the user nor the browser picks one.
   return (
-    <I18nProvider fallback={branding.defaultLanguage}>
+    <I18nProvider>
       <Shell branding={branding} brandingError={error} />
     </I18nProvider>
   );

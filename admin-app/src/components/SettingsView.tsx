@@ -19,7 +19,6 @@ import {
   Bot20Regular,
   CheckmarkCircle20Filled,
   Delete20Regular,
-  Globe20Regular,
   Image20Regular,
   PlugConnected20Regular,
   Save20Regular,
@@ -33,13 +32,15 @@ import {
   loadSettings,
   readSettings,
   removeLogo,
+  removeBanner,
   saveSettings,
   triggersApply,
   uploadLogo,
+  uploadBanner,
   type SettingsForm,
   type SettingsRecord,
 } from "../data/admin";
-import { LANGUAGES, toLanguage, useI18n, type Language } from "../i18n";
+import { useI18n } from "../i18n";
 import { formatDateTime } from "../lib/format";
 import { errorMessage, type Notify } from "../lib/notify";
 import { PageHeader } from "./PageHeader";
@@ -48,7 +49,6 @@ import { Section } from "./Section";
 export interface Branding {
   appTitle: string;
   logoUrl?: string;
-  defaultLanguage?: Language;
 }
 
 interface SettingsViewProps {
@@ -64,17 +64,18 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function formOf(record?: SettingsRecord): SettingsForm {
   if (!record) return emptySettings();
-  const { name, appTitle, agentName, defaultLanguage, coachKnowledgeUrl, sendingEnabled } = record;
-  return { name, appTitle, agentName, defaultLanguage, coachKnowledgeUrl, sendingEnabled };
+  const { name, appTitle, agentName, coachKnowledgeUrl, sendingEnabled, cardBrandingType, bannerUrl } = record;
+  return { name, appTitle, agentName, coachKnowledgeUrl, sendingEnabled, cardBrandingType, bannerUrl };
 }
 
 const sameForm = (a: SettingsForm, b: SettingsForm) =>
   a.name.trim() === b.name.trim() &&
   a.appTitle.trim() === b.appTitle.trim() &&
   a.agentName.trim() === b.agentName.trim() &&
-  a.defaultLanguage === b.defaultLanguage &&
   a.coachKnowledgeUrl.trim() === b.coachKnowledgeUrl.trim() &&
-  a.sendingEnabled === b.sendingEnabled;
+  a.sendingEnabled === b.sendingEnabled &&
+  a.cardBrandingType === b.cardBrandingType &&
+  a.bannerUrl.trim() === b.bannerUrl.trim();
 
 /**
  * Outcome of AdoptaApplySettings, from the message it writes in Apply status:
@@ -97,14 +98,9 @@ export function SettingsView({ notify, onBrandingChange }: SettingsViewProps) {
   const [applying, setApplying] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string>();
   const [logoBusy, setLogoBusy] = useState(false);
+  const [bannerBusy, setBannerBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-
-  const replaceLogo = useCallback((url?: string) => {
-    setLogoUrl((previous) => {
-      if (previous) URL.revokeObjectURL(previous);
-      return url;
-    });
-  }, []);
+  const bannerInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -114,28 +110,27 @@ export function SettingsView({ notify, onBrandingChange }: SettingsViewProps) {
       setRecord(state.record);
       setActiveCount(state.activeCount);
       setForm(formOf(state.record));
-      replaceLogo(state.record ? await loadLogo(state.record.id) : undefined);
+      setLogoUrl(state.record ? await loadLogo(state.record.id) : undefined);
     } catch (error) {
       setLoadError(errorMessage(error));
     } finally {
       setLoading(false);
     }
-  }, [replaceLogo]);
+  }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  useEffect(() => () => replaceLogo(undefined), [replaceLogo]);
-
   useEffect(() => {
-    onBrandingChange({ appTitle: record?.appTitle ?? "", logoUrl, defaultLanguage: record?.defaultLanguage });
-  }, [record?.appTitle, record?.defaultLanguage, logoUrl, onBrandingChange]);
+    onBrandingChange({ appTitle: record?.appTitle ?? "", logoUrl });
+  }, [record?.appTitle, logoUrl, onBrandingChange]);
 
   const set = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const dirty = !sameForm(form, formOf(record));
   const urlInvalid = form.coachKnowledgeUrl.trim() !== "" && !HTTPS_LINK.test(form.coachKnowledgeUrl.trim());
+  const bannerUrlInvalid = form.bannerUrl.trim() !== "" && !HTTPS_LINK.test(form.bannerUrl.trim());
   const busy = loading || saving;
 
   /** Waits for AdoptaApplySettings to write a new Applied on after a save. */
@@ -200,7 +195,7 @@ export function SettingsView({ notify, onBrandingChange }: SettingsViewProps) {
     setLogoBusy(true);
     try {
       await uploadLogo(record.id, file);
-      replaceLogo(await loadLogo(record.id));
+      setLogoUrl(await loadLogo(record.id));
       notify(t.settings.logoUpdated, "success");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -214,12 +209,48 @@ export function SettingsView({ notify, onBrandingChange }: SettingsViewProps) {
     setLogoBusy(true);
     try {
       await removeLogo(record.id);
-      replaceLogo(undefined);
+      setLogoUrl(undefined);
       notify(t.settings.logoRemoved, "success");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
       setLogoBusy(false);
+    }
+  };
+
+  const onBannerChosen = async (file?: File) => {
+    if (!file || !record) return;
+    if (!/^image\/(png|jpeg)$/.test(file.type)) {
+      notify(t.settings.chooseImage, "warning");
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      notify(t.settings.imageTooLarge, "warning");
+      return;
+    }
+    setBannerBusy(true);
+    try {
+      const image = await uploadBanner(record.id, file);
+      setRecord((current) => (current ? { ...current, bannerImage: image } : current));
+      notify(t.settings.bannerUpdated, "success");
+    } catch (error) {
+      notify(errorMessage(error), "error");
+    } finally {
+      setBannerBusy(false);
+    }
+  };
+
+  const onBannerRemove = async () => {
+    if (!record) return;
+    setBannerBusy(true);
+    try {
+      await removeBanner(record.id);
+      setRecord((current) => (current ? { ...current, bannerImage: undefined } : current));
+      notify(t.settings.bannerRemoved, "success");
+    } catch (error) {
+      notify(errorMessage(error), "error");
+    } finally {
+      setBannerBusy(false);
     }
   };
 
@@ -242,7 +273,7 @@ export function SettingsView({ notify, onBrandingChange }: SettingsViewProps) {
             <Button icon={<ArrowUndo20Regular />} disabled={!dirty || busy} onClick={() => setForm(formOf(record))}>
               {t.settings.undo}
             </Button>
-            <Button appearance="primary" icon={<Save20Regular />} disabled={!dirty || busy || urlInvalid} onClick={() => void save()}>
+            <Button appearance="primary" icon={<Save20Regular />} disabled={!dirty || busy || urlInvalid || bannerUrlInvalid} onClick={() => void save()}>
               {saving ? t.common.saving : record ? t.common.save : t.settings.create}
             </Button>
           </>
@@ -322,20 +353,61 @@ export function SettingsView({ notify, onBrandingChange }: SettingsViewProps) {
               </div>
               <Caption1 className="muted">{record ? t.settings.logoHint : t.settings.logoAfterCreate}</Caption1>
             </div>
-          </fieldset>
-        </Section>
-
-        <Section icon={<Globe20Regular />} title={t.settings.languageSection}>
-          <fieldset className="fields" disabled={busy}>
-            <Field label={t.settings.defaultLanguage} hint={t.settings.defaultLanguageHint}>
-              <Select value={form.defaultLanguage} onChange={(_, d) => set("defaultLanguage", toLanguage(d.value) ?? "it")}>
-                {LANGUAGES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
+            <Field label={t.settings.cardBrandingType} hint={t.settings.cardBrandingTypeHint}>
+              <Select value={form.cardBrandingType} onChange={(_, data) => set("cardBrandingType", data.value === "banner" ? "banner" : "logo")}>
+                <option value="logo">{t.settings.logo}</option>
+                <option value="banner">{t.settings.banner}</option>
               </Select>
             </Field>
+            <div className="logo-field">
+              <Text weight="semibold" size={300}>{t.settings.banner}</Text>
+              <div className="logo-row">
+                <div className="logo-box banner-box">
+                  {(form.bannerUrl.trim() || record?.bannerImage) ? (
+                    <img src={form.bannerUrl.trim() || record?.bannerImage} alt={t.settings.banner} />
+                  ) : <Image20Regular aria-hidden="true" />}
+                </div>
+                <div className="logo-actions">
+                  <input
+                    ref={bannerInput}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    hidden
+                    onChange={(event) => {
+                      void onBannerChosen(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                  />
+                  <Button
+                    size="small"
+                    icon={<ArrowUpload20Regular />}
+                    disabled={!record || bannerBusy || busy}
+                    onClick={() => bannerInput.current?.click()}
+                  >
+                    {bannerBusy ? t.common.wait : record?.bannerImage ? t.settings.replace : t.settings.upload}
+                  </Button>
+                  {record?.bannerImage && (
+                    <Button size="small" appearance="subtle" icon={<Delete20Regular />} disabled={bannerBusy || busy} onClick={() => void onBannerRemove()}>
+                      {t.settings.remove}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <Field
+                label={t.settings.bannerUrl}
+                validationState={bannerUrlInvalid ? "error" : "none"}
+                validationMessage={bannerUrlInvalid ? t.settings.httpsRequired : undefined}
+              >
+                <Input
+                  type="url"
+                  value={form.bannerUrl}
+                  maxLength={2048}
+                  placeholder="https://..."
+                  onChange={(_, data) => set("bannerUrl", data.value)}
+                />
+              </Field>
+              <Caption1 className="muted">{t.settings.bannerHint}</Caption1>
+            </div>
           </fieldset>
         </Section>
 

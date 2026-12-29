@@ -1098,6 +1098,52 @@
             <Description description="Global switch for new deliveries. AdoptaDeliverCommunication sends only when it is Yes; runs already started are not stopped." languagecode="1033" />
           </Descriptions>
         </attribute>
+
+        <attribute PhysicalName="vm_cardbanner">
+          <Type>ntext</Type><Name>vm_cardbanner</Name><LogicalName>vm_cardbanner</LogicalName>
+          <RequiredLevel>none</RequiredLevel><DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask><ImeMode>auto</ImeMode>
+          <ValidForUpdateApi>1</ValidForUpdateApi><ValidForReadApi>1</ValidForReadApi><ValidForCreateApi>1</ValidForCreateApi>
+          <IsCustomField>1</IsCustomField><IsAuditEnabled>1</IsAuditEnabled><IsSecured>0</IsSecured><IntroducedVersion>1.0.0.23</IntroducedVersion>
+          <IsCustomizable>1</IsCustomizable><IsRenameable>1</IsRenameable><CanModifySearchSettings>1</CanModifySearchSettings>
+          <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings><CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+          <SourceType>0</SourceType><IsGlobalFilterEnabled>0</IsGlobalFilterEnabled><IsSortableEnabled>0</IsSortableEnabled>
+          <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings><CanModifyIsSortableSettings>1</CanModifyIsSortableSettings>
+          <IsDataSourceSecret>0</IsDataSourceSecret><AutoNumberFormat></AutoNumberFormat><IsSearchable>0</IsSearchable>
+          <IsFilterable>0</IsFilterable><IsRetrievable>0</IsRetrievable><IsLocalizable>0</IsLocalizable>
+          <Format>text</Format><MaxLength>100000</MaxLength>
+          <displaynames><displayname description="Card banner image" languagecode="1033" /></displaynames>
+          <Descriptions><Description description="Compressed card banner image saved as a data URI." languagecode="1033" /></Descriptions>
+        </attribute>
+        <attribute PhysicalName="vm_cardbannerurl">
+          <Type>nvarchar</Type><Name>vm_cardbannerurl</Name><LogicalName>vm_cardbannerurl</LogicalName>
+          <RequiredLevel>none</RequiredLevel><DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask><ImeMode>auto</ImeMode>
+          <ValidForUpdateApi>1</ValidForUpdateApi><ValidForReadApi>1</ValidForReadApi><ValidForCreateApi>1</ValidForCreateApi>
+          <IsCustomField>1</IsCustomField><IsAuditEnabled>1</IsAuditEnabled><IsSecured>0</IsSecured><IntroducedVersion>1.0.0.23</IntroducedVersion>
+          <IsCustomizable>1</IsCustomizable><IsRenameable>1</IsRenameable><CanModifySearchSettings>1</CanModifySearchSettings>
+          <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings><CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+          <SourceType>0</SourceType><IsGlobalFilterEnabled>0</IsGlobalFilterEnabled><IsSortableEnabled>0</IsSortableEnabled>
+          <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings><CanModifyIsSortableSettings>1</CanModifyIsSortableSettings>
+          <IsDataSourceSecret>0</IsDataSourceSecret><AutoNumberFormat></AutoNumberFormat><IsSearchable>0</IsSearchable>
+          <IsFilterable>0</IsFilterable><IsRetrievable>0</IsRetrievable><IsLocalizable>0</IsLocalizable>
+          <Format>text</Format><MaxLength>2048</MaxLength><Length>4096</Length>
+          <displaynames><displayname description="Card banner HTTPS URL" languagecode="1033" /></displaynames>
+          <Descriptions><Description description="Optional public HTTPS URL used instead of the uploaded card banner." languagecode="1033" /></Descriptions>
+        </attribute>
+        <attribute PhysicalName="vm_cardbrandingtype">
+          <Type>nvarchar</Type><Name>vm_cardbrandingtype</Name><LogicalName>vm_cardbrandingtype</LogicalName>
+          <RequiredLevel>none</RequiredLevel><DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask><ImeMode>auto</ImeMode>
+          <ValidForUpdateApi>1</ValidForUpdateApi><ValidForReadApi>1</ValidForReadApi><ValidForCreateApi>1</ValidForCreateApi>
+          <IsCustomField>1</IsCustomField><IsAuditEnabled>1</IsAuditEnabled><IsSecured>0</IsSecured><IntroducedVersion>1.0.0.23</IntroducedVersion>
+          <IsCustomizable>1</IsCustomizable><IsRenameable>1</IsRenameable><CanModifySearchSettings>1</CanModifySearchSettings>
+          <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings><CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+          <SourceType>0</SourceType><IsGlobalFilterEnabled>0</IsGlobalFilterEnabled><IsSortableEnabled>0</IsSortableEnabled>
+          <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings><CanModifyIsSortableSettings>1</CanModifyIsSortableSettings>
+          <IsDataSourceSecret>0</IsDataSourceSecret><AutoNumberFormat></AutoNumberFormat><IsSearchable>0</IsSearchable>
+          <IsFilterable>0</IsFilterable><IsRetrievable>0</IsRetrievable><IsLocalizable>0</IsLocalizable>
+          <Format>text</Format><MaxLength>20</MaxLength><Length>40</Length>
+          <displaynames><displayname description="Card branding type" languagecode="1033" /></displaynames>
+          <Descriptions><Description description="The configured logo or banner shown on communication cards." languagecode="1033" /></Descriptions>
+        </attribute>
       </attributes>
       <EntitySetName>vm_adoptasettings</EntitySetName>
       <IsDuplicateCheckSupported>1</IsDuplicateCheckSupported>

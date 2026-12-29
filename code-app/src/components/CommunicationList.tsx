@@ -20,7 +20,7 @@ import { CommunicationBadge } from "./StatusBadge";
 
 export const FILTERS: { key: string; statuses?: number[] }[] = [
   { key: "all" },
-  { key: "draft", statuses: [CommunicationStatus.Draft] },
+  { key: "draft", statuses: [CommunicationStatus.Draft, CommunicationStatus.Paused] },
   { key: "scheduled", statuses: [CommunicationStatus.Scheduled] },
   {
     key: "sent",

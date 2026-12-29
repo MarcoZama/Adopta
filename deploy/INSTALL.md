@@ -77,8 +77,7 @@ nativi verificati; gli ZIP in `dist/local` sono invece bozze locali di authoring
    mantenendo il flag Invii bloccato. Pubblicare prima il Coach e poi il principale
    di ciascuna edizione, e distribuire le due app Teams corrette.
 6. Collaudare app, autorizzazioni, card, selezione delle comunicazioni e conversazioni.
-   Il selettore IT/EN riguarda solo l'interfaccia: agenti e nuove card rimangono
-   nella lingua fissa dell'edizione. Le vecchie card conservano il payload,
+   App, agenti e nuove card usano la lingua fissa dell'edizione. Le vecchie card conservano il payload,
    ma la risposta segue sempre la lingua fissa dell'agente.
 7. Abilitare dispatcher e flag Invii solo quando si vuole avviare la consegna.
    Le run gia' avviate non vengono richiamate disabilitando il flag.
@@ -240,7 +239,6 @@ Con un utente amministratore apri **Adopta Admin (code app)** → scheda **Impos
    - **Titolo dell'app**: il nome che vedono gli utenti di *Adopta Communications*;
    - **Nome dell'agente**: il nome con cui l'agente si presenta nella conversazione;
    - **Nome della configurazione**: solo un'etichetta;
-   - **Lingua predefinita** (*Italiano* o *English*): lingua iniziale delle nuove comunicazioni e delle app, e lingua dei messaggi fissi dell'agente per gli utenti il cui profilo non è né in italiano né in inglese;
    - **URL della libreria SharePoint** (*Knowledge dell'Adoption Coach*): la cartella o libreria con i materiali del Coach, per esempio `https://contoso.sharepoint.com/sites/Adopta/Shared%20Documents/Libreria`. Tutti gli utenti dell'agente devono poterla leggere;
    - **Invii in Teams**: lascialo **bloccato** fino alla fine dei test.
 2. **Crea configurazione** (o **Salva**). L'app attende circa 40 secondi l'esito del flow *AdoptaApplySettings* e lo mostra in **Applicazione all'ambiente**.
@@ -283,7 +281,7 @@ Usa un gruppo destinatari ristretto, con almeno un utente di prova che **non** h
 
 - [ ] In Teams, chat con l'agente: "Qual è l'ultima comunicazione che ho ricevuto?". Subito dopo l'invio compare per qualche secondo l'indicatore "sta scrivendo" e arriva "Un attimo, sto preparando la risposta…". Poi l'agente risponde, presentandosi con il *Nome dell'agente*.
 - [ ] Con un messaggio breve, per esempio "grazie", il messaggio di attesa non compare.
-- [ ] In *Adopta Communications (code app)* il titolo e il logo sono quelli configurati, e il selettore **IT / EN** cambia la lingua dell'interfaccia.
+- [ ] In *Adopta Communications (code app)* il titolo e il logo sono quelli configurati, e l'interfaccia è nella lingua dell'edizione.
 - [ ] Abilita temporaneamente gli invii, con l'interruttore *Invii in Teams* nella barra laterale o in *Adopta Admin*.
 - [ ] Crea una comunicazione con **Lingua della card = Italiano**, un link `https://` e data tra qualche minuto, poi **Salva bozza** → **Pianifica invio**.
 - [ ] Alla scadenza la card arriva in Teams con i pulsanti *Dimmi di più* e *Ignora*:

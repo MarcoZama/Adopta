@@ -81,6 +81,11 @@
                 "name": "success",
                 "type": "boolean",
                 "value": false
+              },
+              {
+                "name": "deliveryReady",
+                "type": "boolean",
+                "value": false
               }
             ]
           }
@@ -106,7 +111,9 @@
                 "authentication": "@parameters('$authentication')"
               }
             },
-            "Scheduled_and_due": {
+            "Claim_if_due": {
+              "type": "If",
+              "expression": "@and(equals(body('Get_scheduled')?['vm_communicationstatus'],100000001),lessOrEquals(ticks(coalesce(body('Get_scheduled')?['vm_scheduledat'],'9999-12-31T00:00:00Z')),ticks(utcNow())),not(empty(body('Get_scheduled')?['vm_cardjson'])))",
               "actions": {
                 "Claim_communication": {
                   "runAfter": {},
@@ -131,12 +138,106 @@
                     "authentication": "@parameters('$authentication')"
                   }
                 },
-                "Mark_processing": {
+                "Get_locked_scheduled": {
                   "runAfter": {
                     "Claim_communication": [
                       "Succeeded"
                     ]
                   },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "entityName": "vm_adoptaencommunications",
+                      "recordId": "@triggerBody()?['text']"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "GetItem",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Still_due": {
+                  "type": "If",
+                  "expression": "@and(equals(body('Get_locked_scheduled')?['vm_communicationstatus'],100000001),lessOrEquals(ticks(coalesce(body('Get_locked_scheduled')?['vm_scheduledat'],'9999-12-31T00:00:00Z')),ticks(utcNow())),not(empty(body('Get_locked_scheduled')?['vm_cardjson'])))",
+                  "actions": {
+                    "Allow_delivery": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "deliveryReady",
+                        "value": true
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Release_not_due_claim": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "entityName": "vm_adoptaendispatchclaims",
+                            "recordId": "@triggerBody()?['text']"
+                          },
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "DeleteRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "authentication": "@parameters('$authentication')",
+                          "retryPolicy": {
+                            "type": "none"
+                          }
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_locked_scheduled": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Release_unread_claim": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "entityName": "vm_adoptaendispatchclaims",
+                      "recordId": "@triggerBody()?['text']"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "DeleteRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "none"
+                    }
+                  },
+                  "runAfter": {
+                    "Get_locked_scheduled": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Get_scheduled": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Scheduled_and_due": {
+              "actions": {
+                "Mark_processing": {
+                  "runAfter": {},
                   "metadata": {
                     "operationMetadataId": "8ec1b663-6fc9-49f4-8681-8d2fff693528"
                   },
@@ -490,7 +591,7 @@
                                       "location": "powerva",
                                       "body/bot": "vm_AdoptaEN",
                                       "body/recipient": "@items('Deliver_to_users')?['upn']",
-                                      "body/messageBody": "@body('Get_scheduled')?['vm_cardjson']",
+                                      "body/messageBody": "@body('Get_locked_scheduled')?['vm_cardjson']",
                                       "body/attribution": true,
                                       "body/activeChat": "Send",
                                       "body/installedError": "Fail"
@@ -855,7 +956,7 @@
                 }
               },
               "runAfter": {
-                "Get_scheduled": [
+                "Claim_if_due": [
                   "Succeeded"
                 ]
               },
@@ -874,7 +975,7 @@
                   }
                 }
               },
-              "expression": "@and(equals(body('Get_scheduled')?['vm_communicationstatus'],100000001),lessOrEquals(ticks(coalesce(body('Get_scheduled')?['vm_scheduledat'],'9999-12-31T00:00:00Z')),ticks(utcNow())),not(empty(body('Get_scheduled')?['vm_cardjson'])))",
+              "expression": "@equals(variables('deliveryReady'),true)",
               "metadata": {
                 "operationMetadataId": "946a6293-6474-4869-941b-49cfd72a44b0"
               },

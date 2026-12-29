@@ -9,20 +9,11 @@ export function useBranding() {
 
   useEffect(() => {
     let cancelled = false;
-    let logoUrl: string | undefined;
     loadBranding()
-      .then((value) => {
-        logoUrl = value.logoUrl;
-        if (cancelled) {
-          if (logoUrl) URL.revokeObjectURL(logoUrl);
-          return;
-        }
-        setBranding(value);
-      })
+      .then((value) => !cancelled && setBranding(value))
       .catch((err) => !cancelled && setError(errorMessage(err)));
     return () => {
       cancelled = true;
-      if (logoUrl) URL.revokeObjectURL(logoUrl);
     };
   }, []);
 

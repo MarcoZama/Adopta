@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Caption1, Tab, TabList, Text, Toast, Toaster, ToastTitle, useId, useToastController } from "@fluentui/react-components";
 import { People20Regular, Settings20Regular } from "@fluentui/react-icons";
 import { GroupsView } from "./components/GroupsView";
-import { LanguageSwitch } from "./components/LanguageSwitch";
 import { SettingsView, type Branding } from "./components/SettingsView";
 import { I18nProvider, useI18n } from "./i18n";
 import type { Notify } from "./lib/notify";
@@ -12,9 +11,8 @@ type View = "settings" | "groups";
 
 export default function App() {
   const [branding, setBranding] = useState<Branding>({ appTitle: "" });
-  // The saved default language applies only when neither the user nor the browser picks one.
   return (
-    <I18nProvider fallback={branding.defaultLanguage}>
+    <I18nProvider>
       <Shell branding={branding} onBrandingChange={setBranding} />
     </I18nProvider>
   );
@@ -69,7 +67,6 @@ function Shell({ branding, onBrandingChange }: { branding: Branding; onBrandingC
               {t.app.groups}
             </Tab>
           </TabList>
-          <LanguageSwitch />
         </div>
       </header>
       {/* Both views stay mounted, so unsaved edits survive a tab switch. */}

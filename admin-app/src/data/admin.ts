@@ -6,8 +6,8 @@ import type { IOperationResult } from "@microsoft/power-apps/data";
 import type { Vm_adoptaaudiencegroupsvm_grouptype } from "../generated/models/Vm_adoptaaudiencegroupsModel";
 import { dataSourcesInfo } from "../../.power/schemas/appschemas/dataSourcesInfo";
 import { services } from "../../../shared/power-apps";
-import { edition } from "../../../shared/edition";
-import { currentLanguage, text, toLanguage, type Language } from "../i18n";
+import { text } from "../i18n";
+import { compressImage, toDataUrl, MAX_BRANDING_IMAGE_CHARS } from "../../../shared/image";
 
 const bound = services(dataSourcesInfo);
 const GroupsService = bound.table("vm_adoptaaudiencegroups")();
@@ -17,16 +17,17 @@ export interface SettingsForm {
   name: string;
   appTitle: string;
   agentName: string;
-  /** vm_defaultlanguage: app fallback only, never the agent or card language. */
-  defaultLanguage: Language;
   coachKnowledgeUrl: string;
   sendingEnabled: boolean;
+  cardBrandingType: "logo" | "banner";
+  bannerUrl: string;
 }
 
 export interface SettingsRecord extends SettingsForm {
   id: string;
   applyStatus: string;
   appliedOn?: string;
+  bannerImage?: string;
 }
 
 export interface SettingsState {
@@ -59,9 +60,10 @@ export function emptySettings(): SettingsForm {
     name: text().data.defaultName,
     appTitle: "",
     agentName: "",
-    defaultLanguage: currentLanguage(),
     coachKnowledgeUrl: "",
     sendingEnabled: false,
+    cardBrandingType: "logo",
+    bannerUrl: "",
   };
 }
 
@@ -75,11 +77,13 @@ const SETTINGS_COLUMNS = [
   "vm_name",
   "vm_apptitle",
   "vm_agentname",
-  "vm_defaultlanguage",
   "vm_coachknowledgeurl",
   "vm_sendingenabled",
   "vm_applystatus",
   "vm_appliedon",
+  "vm_cardbrandingtype",
+  "vm_cardbanner",
+  "vm_cardbannerurl",
 ];
 
 function check<T>(result: IOperationResult<T>, action: string): T {
@@ -97,11 +101,13 @@ type SettingsRow = {
   vm_name?: string | null;
   vm_apptitle?: string | null;
   vm_agentname?: string | null;
-  vm_defaultlanguage?: string | null;
   vm_coachknowledgeurl?: string | null;
   vm_sendingenabled?: boolean | null;
   vm_applystatus?: string | null;
   vm_appliedon?: string | null;
+  vm_cardbrandingtype?: string | null;
+  vm_cardbanner?: string | null;
+  vm_cardbannerurl?: string | null;
 };
 
 function toSettings(row: SettingsRow): SettingsRecord {
@@ -110,11 +116,13 @@ function toSettings(row: SettingsRow): SettingsRecord {
     name: row.vm_name ?? "",
     appTitle: row.vm_apptitle ?? "",
     agentName: row.vm_agentname ?? "",
-    defaultLanguage: toLanguage(row.vm_defaultlanguage) ?? edition().language,
     coachKnowledgeUrl: row.vm_coachknowledgeurl ?? "",
     sendingEnabled: row.vm_sendingenabled === true,
+    cardBrandingType: row.vm_cardbrandingtype === "banner" ? "banner" : "logo",
+    bannerUrl: row.vm_cardbannerurl ?? "",
     applyStatus: row.vm_applystatus ?? "",
     appliedOn: row.vm_appliedon ?? undefined,
+    bannerImage: row.vm_cardbanner ?? undefined,
   };
 }
 
@@ -123,9 +131,10 @@ function settingsFields(form: SettingsForm) {
     vm_name: form.name.trim() || text().data.defaultName,
     vm_apptitle: form.appTitle.trim(),
     vm_agentname: form.agentName.trim(),
-    vm_defaultlanguage: form.defaultLanguage,
     vm_coachknowledgeurl: form.coachKnowledgeUrl.trim(),
     vm_sendingenabled: form.sendingEnabled,
+    vm_cardbrandingtype: form.cardBrandingType,
+    vm_cardbannerurl: form.bannerUrl.trim(),
   };
 }
 
@@ -176,13 +185,13 @@ function imageType(bytes: Uint8Array): string {
   return "application/octet-stream";
 }
 
-/** Object URL of the logo, or undefined when none is uploaded. The caller revokes it. */
+/** Data URL of the logo, or undefined when none is uploaded. */
 export async function loadLogo(id: string): Promise<string | undefined> {
   try {
     const image = await SettingsService.downloadImage(id, "vm_logo", true);
     if (!image.success || !image.data?.length) return undefined;
     const bytes = new Uint8Array(image.data);
-    return URL.createObjectURL(new Blob([bytes], { type: imageType(bytes) }));
+    return await toDataUrl(new Blob([bytes], { type: imageType(bytes) }));
   } catch {
     return undefined;
   }
@@ -194,6 +203,17 @@ export async function uploadLogo(id: string, file: File): Promise<void> {
 
 export async function removeLogo(id: string): Promise<void> {
   check(await SettingsService.deleteFileOrImage(id, "vm_logo"), text().data.removeLogo);
+}
+
+export async function uploadBanner(id: string, file: File): Promise<string> {
+  const image = await compressImage(file, MAX_BRANDING_IMAGE_CHARS);
+  if (!image) throw new Error(text().settings.bannerTooLarge);
+  check(await SettingsService.update(id, { vm_cardbanner: image }), text().data.uploadBanner);
+  return image;
+}
+
+export async function removeBanner(id: string): Promise<void> {
+  check(await SettingsService.update(id, { vm_cardbanner: null }), text().data.removeBanner);
 }
 
 type GroupRow = {

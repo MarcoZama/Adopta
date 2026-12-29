@@ -12,6 +12,22 @@ It brings together Power Apps, Power Automate, Dataverse, and Copilot Studio.
   adoption-related requests to the Coach.
 - **Communications app** lets communication managers draft messages, select
   recipient groups, schedule delivery, and review delivery history and results.
+  **Duplicate** creates an independent draft with the same content and groups,
+  but no send date or delivery history. The creator can change the scheduled
+  date and time before sending starts, without changing the content or recipients.
+  The message editor supports headings, bold, size, colour, alignment, lists and
+  links, plus one image (uploaded and compressed, or a public HTTPS link) placed
+  before or after the description. Each communication can show or hide the logo
+  or banner configured once in Admin. Uploaded banners are compressed and stored
+  in Dataverse; a public HTTPS URL can be used instead. Branding is included in
+  the scheduled card snapshot, so later Admin changes do not alter that card.
+  The whole card must stay within the Teams size limit. Before delivery starts,
+  the creator can also use **Edit** on a scheduled communication. This pauses
+  only that communication and retains its date and time. **Save and reschedule**
+  rebuilds the card and resumes delivery; an elapsed time must be replaced with
+  a future one. Leaving the editor does not resume delivery. After cancelling a schedule,
+  the creator can use **Edit** to return the communication to draft and schedule
+  it again.
 - **Admin app** manages branding, agent display names, Coach knowledge,
   recipient groups, and the sending switch.
 - **Delivery automation** applies settings, processes scheduled communications,

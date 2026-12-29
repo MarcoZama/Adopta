@@ -6,7 +6,6 @@ import type { GateAction, SendingGate } from "../hooks/useSendingGate";
 import { useI18n } from "../i18n";
 import { formatTime } from "../lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { LanguageSwitch } from "./LanguageSwitch";
 import { edition } from "../../../shared/edition";
 
 export type View = "compose" | "history";
@@ -97,8 +96,6 @@ export function Sidebar({ branding, view, onNavigate, gate, busy }: SidebarProps
           </Tooltip>
         </div>
       </section>
-
-      <LanguageSwitch />
 
       <ConfirmDialog
         open={pending !== undefined}

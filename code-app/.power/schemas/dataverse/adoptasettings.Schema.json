@@ -379,6 +379,30 @@
           "x-ms-schema-name": "vm_apptitle",
           "maxLength": 100
         },
+        "vm_cardbanner": {
+          "type": "string",
+          "title": "Card banner image",
+          "x-ms-dataverse-attribute": "vm_cardbanner",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "vm_cardbanner",
+          "maxLength": 100000
+        },
+        "vm_cardbannerurl": {
+          "type": "string",
+          "title": "Card banner HTTPS URL",
+          "x-ms-dataverse-attribute": "vm_cardbannerurl",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "vm_cardbannerurl",
+          "maxLength": 2048
+        },
+        "vm_cardbrandingtype": {
+          "type": "string",
+          "title": "Card branding type",
+          "x-ms-dataverse-attribute": "vm_cardbrandingtype",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "vm_cardbrandingtype",
+          "maxLength": 20
+        },
         "vm_coachknowledgeurl": {
           "type": "string",
           "title": "Coach knowledge URL",

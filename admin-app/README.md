@@ -4,7 +4,7 @@
 
 Le stesse schermate sono compilate per due istanze autonome con
 `npm run build:it` (`dist-it`) e `npm run build:en` (`dist-en`).
-Il selettore IT/EN cambia soltanto la lingua dell'interfaccia. Impostazioni,
+L'interfaccia è nella lingua dell'edizione. Impostazioni,
 logo, gruppi, knowledge e blocco invii appartengono sempre all'edizione mostrata
 nell'intestazione.
 
@@ -23,7 +23,6 @@ Ha due schede:
 
 - **Impostazioni**: il record di *Adopta Setting* usato da app, agente e flow, cioè il primo attivo per data di creazione. Se non esiste, l'app lo crea al primo salvataggio.
   - titolo dell'app, nome dell'agente, nome della configurazione;
-  - lingua di riserva delle app, italiano o inglese: usata solo senza scelta dell'utente o lingua browser supportata. Non cambia la lingua degli agenti o delle nuove card;
   - logo: si carica o si rimuove subito, senza salvare;
   - URL della knowledge SharePoint dell'Adoption Coach, solo `https://`;
   - interruttore globale degli invii.
@@ -35,7 +34,7 @@ Ha due schede:
 
 Se più record di impostazioni sono attivi, l'app lo segnala e modifica solo il primo.
 
-L'interfaccia è in italiano o in inglese, con il selettore **IT / EN** in alto a destra (testi in `src/i18n/messages.ts`). Dalla 1.0.0.12 serve la colonna *Default language* (`vm_defaultlanguage`) di *Adopta Setting*.
+L'interfaccia è in italiano o in inglese secondo l'edizione installata, senza selettore (testi in `src/i18n/messages.ts`).
 
 ## Prerequisiti
 

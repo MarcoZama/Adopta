@@ -47,6 +47,20 @@
                   "title": "Operation",
                   "x-ms-content-hint": "TEXT",
                   "x-ms-dynamically-added": true
+                },
+                "text_2": {
+                  "type": "string",
+                  "title": "ScheduledAtUtc",
+                  "description": "New send date and time in UTC (ISO 8601).",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                },
+                "text_3": {
+                  "type": "string",
+                  "title": "TimeZone",
+                  "description": "Device time zone used to enter the send time.",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
                 }
               },
               "required": [
@@ -735,6 +749,550 @@
                 "actions": {}
               },
               "runAfter": {}
+            },
+            "Reschedule_requested": {
+              "type": "If",
+              "expression": "@or(equals(triggerBody()?['text_1'],'pause'),equals(triggerBody()?['text_1'],'reschedule'))",
+              "actions": {
+                "Reschedule_has_date": {
+                  "type": "If",
+                  "expression": "@or(equals(triggerBody()?['text_1'],'pause'),and(endsWith(coalesce(triggerBody()?['text_2'],''),'Z'),greater(ticks(coalesce(triggerBody()?['text_2'],'1900-01-01T00:00:00Z')),ticks(utcNow())),not(empty(triggerBody()?['text_3'])),lessOrEquals(length(coalesce(triggerBody()?['text_3'],'')),100)))",
+                  "actions": {
+                    "Get_reschedule_target": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "connectionName": "shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "vm_adoptacommunications",
+                          "recordId": "@triggerBody()?['text']"
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Get_reschedule_creator": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "parameters": {
+                          "entityName": "systemusers",
+                          "recordId": "@body('Get_reschedule_target')?['_createdby_value']"
+                        },
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "connectionName": "shared_commondataserviceforapps"
+                        }
+                      },
+                      "runAfter": {
+                        "Get_reschedule_target": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Reschedule_caller_is_creator": {
+                      "type": "If",
+                      "expression": "@and(not(empty(triggerOutputs()?['headers']?['x-ms-user-id'])),equals(toLower(coalesce(triggerOutputs()?['headers']?['x-ms-user-id'],'')),toLower(coalesce(body('Get_reschedule_creator')?['azureactivedirectoryobjectid'],''))))",
+                      "actions": {
+                        "Reschedule_target_is_scheduled": {
+                          "type": "If",
+                          "expression": "@and(equals(body('Get_reschedule_target')?['vm_communicationstatus'],100000001),empty(body('Get_reschedule_target')?['vm_startedat']))",
+                          "actions": {
+                            "Reserve_reschedule": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                  "operationId": "CreateRecord",
+                                  "connectionName": "shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "vm_adoptadispatchclaims",
+                                  "item/vm_adoptadispatchclaimid": "@triggerBody()?['text']",
+                                  "item/vm_name": "Reschedule via app"
+                                },
+                                "retryPolicy": {
+                                  "type": "none"
+                                }
+                              },
+                              "runAfter": {}
+                            },
+                            "Reschedule_claim_owned": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "managementClaimOwned",
+                                "value": true
+                              },
+                              "runAfter": {
+                                "Reserve_reschedule": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Try_reschedule_locked": {
+                              "type": "Scope",
+                              "runAfter": {
+                                "Reschedule_claim_owned": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "actions": {
+                                "Get_reschedule_locked": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                      "operationId": "GetItem",
+                                      "connectionName": "shared_commondataserviceforapps"
+                                    },
+                                    "parameters": {
+                                      "entityName": "vm_adoptacommunications",
+                                      "recordId": "@triggerBody()?['text']"
+                                    }
+                                  },
+                                  "runAfter": {}
+                                },
+                                "Reschedule_deliveries": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                      "operationId": "ListRecords",
+                                      "connectionName": "shared_commondataserviceforapps"
+                                    },
+                                    "parameters": {
+                                      "entityName": "vm_adoptadeliveries",
+                                      "$filter": "_vm_communication_value eq @{triggerBody()?['text']}",
+                                      "$top": 1,
+                                      "$select": "vm_adoptadeliveryid"
+                                    }
+                                  },
+                                  "runAfter": {
+                                    "Get_reschedule_locked": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                },
+                                "Reschedule_still_eligible": {
+                                  "type": "If",
+                                  "expression": "@and(equals(body('Get_reschedule_locked')?['vm_communicationstatus'],100000001),empty(body('Get_reschedule_locked')?['vm_startedat']),empty(body('Reschedule_deliveries')?['value']),if(equals(triggerBody()?['text_1'],'pause'),and(equals(coalesce(body('Get_reschedule_locked')?['vm_recipientcount'],0),0),equals(coalesce(body('Get_reschedule_locked')?['vm_sentcount'],0),0),equals(coalesce(body('Get_reschedule_locked')?['vm_failedcount'],0),0),equals(coalesce(body('Get_reschedule_locked')?['vm_notinstalledcount'],0),0)),greater(ticks(coalesce(triggerBody()?['text_2'],'1900-01-01T00:00:00Z')),ticks(utcNow()))))",
+                                  "actions": {
+                                    "Apply_scheduled_change": {
+                                      "type": "If",
+                                      "expression": "@equals(triggerBody()?['text_1'],'pause')",
+                                      "actions": {
+                                        "Pause_for_edit": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "host": {
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                              "operationId": "UpdateOnlyRecord",
+                                              "connectionName": "shared_commondataserviceforapps"
+                                            },
+                                            "parameters": {
+                                              "entityName": "vm_adoptacommunications",
+                                              "recordId": "@triggerBody()?['text']",
+                                              "item/vm_communicationstatus": 100000007,
+                                              "item/vm_cardjson": ""
+                                            },
+                                            "retryPolicy": {
+                                              "type": "none"
+                                            }
+                                          },
+                                          "runAfter": {}
+                                        }
+                                      },
+                                      "else": {
+                                        "actions": {
+                                          "Update_scheduled_time": {
+                                            "type": "OpenApiConnection",
+                                            "inputs": {
+                                              "host": {
+                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                                "operationId": "UpdateOnlyRecord",
+                                                "connectionName": "shared_commondataserviceforapps"
+                                              },
+                                              "parameters": {
+                                                "entityName": "vm_adoptacommunications",
+                                                "recordId": "@triggerBody()?['text']",
+                                                "item/vm_scheduledat": "@triggerBody()?['text_2']",
+                                                "item/vm_timezone": "@triggerBody()?['text_3']"
+                                              },
+                                              "retryPolicy": {
+                                                "type": "none"
+                                              }
+                                            },
+                                            "runAfter": {}
+                                          }
+                                        }
+                                      },
+                                      "runAfter": {}
+                                    },
+                                    "Rescheduled_message": {
+                                      "type": "SetVariable",
+                                      "inputs": {
+                                        "name": "message",
+                                        "value": "@if(equals(triggerBody()?['text_1'],'pause'),'Invio sospeso. Modifica la comunicazione e ripianificala.','Data e ora di invio aggiornate.')"
+                                      },
+                                      "runAfter": {
+                                        "Apply_scheduled_change": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    },
+                                    "Rescheduled_success": {
+                                      "type": "SetVariable",
+                                      "inputs": {
+                                        "name": "success",
+                                        "value": true
+                                      },
+                                      "runAfter": {
+                                        "Rescheduled_message": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {
+                                      "Reschedule_state_changed": {
+                                        "type": "SetVariable",
+                                        "inputs": {
+                                          "name": "message",
+                                          "value": "@if(equals(triggerBody()?['text_1'],'pause'),'La comunicazione non può più essere modificata: aggiorna la lista.','La comunicazione non è più ripianificabile: aggiorna la lista.')"
+                                        },
+                                        "runAfter": {}
+                                      }
+                                    }
+                                  },
+                                  "runAfter": {
+                                    "Reschedule_deliveries": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "Release_reschedule_claim": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                  "operationId": "DeleteRecord",
+                                  "connectionName": "shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "vm_adoptadispatchclaims",
+                                  "recordId": "@triggerBody()?['text']"
+                                },
+                                "retryPolicy": {
+                                  "type": "none"
+                                }
+                              },
+                              "runAfter": {
+                                "Try_reschedule_locked": [
+                                  "Succeeded",
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            },
+                            "Reschedule_claim_released": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "managementClaimOwned",
+                                "value": false
+                              },
+                              "runAfter": {
+                                "Release_reschedule_claim": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Reschedule_target_ineligible": {
+                                "type": "SetVariable",
+                                "inputs": {
+                                  "name": "message",
+                                  "value": "@if(equals(triggerBody()?['text_1'],'pause'),'La comunicazione non può più essere modificata: aggiorna la lista.','La comunicazione non è più ripianificabile: aggiorna la lista.')"
+                                },
+                                "runAfter": {}
+                              }
+                            }
+                          },
+                          "runAfter": {}
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Reschedule_caller_denied": {
+                            "type": "SetVariable",
+                            "inputs": {
+                              "name": "message",
+                              "value": "@if(equals(triggerBody()?['text_1'],'pause'),'Solo il creatore può modificare la comunicazione pianificata.','Solo il creatore può ripianificare la comunicazione.')"
+                            },
+                            "runAfter": {}
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_reschedule_creator": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Reschedule_invalid_date": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "message",
+                          "value": "Scegli una data e un orario validi nel futuro."
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Known_operation": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Reopen_requested": {
+              "type": "If",
+              "description": "Returns a cancelled, never processed communication to draft and releases the cancellation claim.",
+              "expression": "@equals(triggerBody()?['text_1'],'reopen')",
+              "actions": {
+                "Get_reopen_target": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "GetItem",
+                      "connectionName": "shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "vm_adoptacommunications",
+                      "recordId": "@triggerBody()?['text']"
+                    }
+                  },
+                  "runAfter": {}
+                },
+                "Get_reopen_creator": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "GetItem",
+                      "connectionName": "shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "systemusers",
+                      "recordId": "@body('Get_reopen_target')?['_createdby_value']"
+                    }
+                  },
+                  "runAfter": {
+                    "Get_reopen_target": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Reopen_caller_is_creator": {
+                  "type": "If",
+                  "expression": "@and(not(empty(triggerOutputs()?['headers']?['x-ms-user-id'])),equals(toLower(coalesce(triggerOutputs()?['headers']?['x-ms-user-id'],'')),toLower(coalesce(body('Get_reopen_creator')?['azureactivedirectoryobjectid'],''))))",
+                  "actions": {
+                    "Find_reopen_claim": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "operationId": "ListRecords",
+                          "connectionName": "shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "vm_adoptadispatchclaims",
+                          "$filter": "vm_adoptadispatchclaimid eq @{triggerBody()?['text']} and vm_name eq 'Management via app'",
+                          "$select": "vm_adoptadispatchclaimid",
+                          "$top": 1
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Reopen_deliveries": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "operationId": "ListRecords",
+                          "connectionName": "shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "vm_adoptadeliveries",
+                          "$filter": "_vm_communication_value eq @{triggerBody()?['text']}",
+                          "$select": "vm_adoptadeliveryid",
+                          "$top": 1
+                        }
+                      },
+                      "runAfter": {
+                        "Find_reopen_claim": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Reopen_safe": {
+                      "type": "If",
+                      "expression": "@and(equals(length(body('Find_reopen_claim')?['value']),1),equals(body('Get_reopen_target')?['vm_communicationstatus'],100000006),empty(body('Get_reopen_target')?['vm_startedat']),equals(coalesce(body('Get_reopen_target')?['vm_recipientcount'],0),0),equals(coalesce(body('Get_reopen_target')?['vm_sentcount'],0),0),equals(coalesce(body('Get_reopen_target')?['vm_failedcount'],0),0),equals(body('Get_reopen_target')?['vm_lasterror'],'Pianificazione annullata dall''app.'),empty(body('Reopen_deliveries')?['value']))",
+                      "actions": {
+                        "Adopt_reopen_claim": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "managementClaimOwned",
+                            "value": true
+                          },
+                          "runAfter": {}
+                        },
+                        "Reopen_communication": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "operationId": "UpdateOnlyRecord",
+                              "connectionName": "shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "vm_adoptacommunications",
+                              "recordId": "@triggerBody()?['text']",
+                              "item/vm_communicationstatus": 100000000,
+                              "item/vm_lasterror": "",
+                              "item/vm_cardjson": ""
+                            },
+                            "retryPolicy": {
+                              "type": "none"
+                            }
+                          },
+                          "runAfter": {
+                            "Adopt_reopen_claim": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Release_reopen_claim": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "operationId": "DeleteRecord",
+                              "connectionName": "shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "vm_adoptadispatchclaims",
+                              "recordId": "@triggerBody()?['text']"
+                            },
+                            "retryPolicy": {
+                              "type": "none"
+                            }
+                          },
+                          "runAfter": {
+                            "Reopen_communication": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Reopen_claim_released": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "managementClaimOwned",
+                            "value": false
+                          },
+                          "runAfter": {
+                            "Release_reopen_claim": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Reopened_success": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "success",
+                            "value": true
+                          },
+                          "runAfter": {
+                            "Reopen_claim_released": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Reopened_message": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "message",
+                            "value": "Comunicazione riportata in bozza: modificala e pianificala di nuovo."
+                          },
+                          "runAfter": {
+                            "Reopened_success": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Reopen_refused": {
+                            "type": "SetVariable",
+                            "inputs": {
+                              "name": "message",
+                              "value": "La comunicazione non può essere riaperta: risulta già elaborata o lo stato è cambiato. Aggiorna la lista."
+                            },
+                            "runAfter": {}
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Reopen_deliveries": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Reopen_caller_denied": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "message",
+                          "value": "Solo il creatore può riaprire la comunicazione."
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_reopen_creator": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Reschedule_requested": [
+                  "Succeeded"
+                ]
+              }
             }
           },
           "runAfter": {

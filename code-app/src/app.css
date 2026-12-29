@@ -199,16 +199,6 @@ body,
   justify-content: space-between;
 }
 
-.lang-switch {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-}
-
-.lang-switch .fui-Button {
-  min-width: 40px;
-}
-
 .dot {
   width: 8px;
   height: 8px;
@@ -593,6 +583,125 @@ body,
 
 .preview-body.placeholder {
   color: var(--colorNeutralForeground4);
+}
+
+.preview-image {
+  width: 100%;
+  height: auto;
+}
+
+.preview-branding {
+  align-self: flex-start;
+}
+
+.preview-logo {
+  max-width: 120px;
+  max-height: 64px;
+  object-fit: contain;
+}
+
+.preview-banner {
+  width: 100%;
+  max-height: 96px;
+  object-fit: cover;
+}
+
+.preview-rich p,
+.preview-rich ul,
+.preview-rich ol,
+.rich-text-input p,
+.rich-text-input h2,
+.rich-text-input ul,
+.rich-text-input ol,
+.rich-text-input blockquote {
+  margin: 0 0 6px;
+}
+
+.preview-rich p {
+  min-height: 1em;
+}
+
+.preview-rich ul,
+.preview-rich ol,
+.rich-text-input ul,
+.rich-text-input ol {
+  padding-left: 20px;
+}
+
+.preview-heading,
+.rich-text-input h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.preview-highlight,
+.rich-text-input blockquote {
+  color: var(--colorBrandForeground1);
+}
+
+.preview-link,
+.rich-text-input a {
+  color: var(--colorBrandForegroundLink);
+  text-decoration: underline;
+}
+
+/* Formatted body editor */
+.rich-text {
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: 4px;
+}
+
+.rich-text:focus-within {
+  border-color: var(--colorCompoundBrandStroke);
+}
+
+.rich-text.disabled {
+  border-color: var(--colorNeutralStrokeDisabled);
+  color: var(--colorNeutralForegroundDisabled);
+}
+
+.rich-text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.rich-text-area {
+  position: relative;
+}
+
+.rich-text-placeholder {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  color: var(--colorNeutralForeground4);
+  pointer-events: none;
+}
+
+.rich-text-input {
+  min-height: 130px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  outline: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rich-text-link,
+.image-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.image-link {
+  flex: 1;
+  min-width: 220px;
 }
 
 .preview-buttons {
