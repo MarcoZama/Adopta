@@ -42,12 +42,12 @@ alone does not authorize communications to be sent.
 |---|---|---|
 | Solution unique name | `Adopta` | `AdoptaEN` |
 | Main agent and Coach | Italian only | English only |
-| App interface | Italian / English | Italian / English |
+| App interface | Italian only | English only |
 | Tables, flows, and settings | Dedicated to IT | Dedicated to EN |
 
 Both editions can coexist in the same environment with separate application
-data and configuration. Changing an app's interface language does not change
-the language of its agents or newly scheduled communication cards.
+data and configuration. The language of each edition is fixed. See the
+[changelog](CHANGELOG.md) for what changed in each version.
 
 Each edition includes two agents, two code apps, five flows, six tables,
 and two application security roles.
