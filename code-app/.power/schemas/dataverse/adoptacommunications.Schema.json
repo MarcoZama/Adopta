@@ -372,6 +372,54 @@
           "x-ms-schema-name": "vm_cardjson",
           "maxLength": 100000
         },
+        "vm_cardblocks": {
+          "type": "string",
+          "title": "Card body formatting",
+          "x-ms-dataverse-attribute": "vm_cardblocks",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "vm_cardblocks",
+          "maxLength": 100000
+        },
+        "vm_cardbrandingimage": {
+          "type": "string",
+          "title": "Card branding image",
+          "x-ms-dataverse-attribute": "vm_cardbrandingimage",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "vm_cardbrandingimage",
+          "maxLength": 100000
+        },
+        "vm_cardbrandingtype": {
+          "type": "string",
+          "title": "Card branding type",
+          "x-ms-dataverse-attribute": "vm_cardbrandingtype",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "vm_cardbrandingtype",
+          "maxLength": 20
+        },
+        "vm_cardimage": {
+          "type": "string",
+          "title": "Card image",
+          "x-ms-dataverse-attribute": "vm_cardimage",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "vm_cardimage",
+          "maxLength": 100000
+        },
+        "vm_cardimagealt": {
+          "type": "string",
+          "title": "Card image description",
+          "x-ms-dataverse-attribute": "vm_cardimagealt",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "vm_cardimagealt",
+          "maxLength": 200
+        },
+        "vm_cardimageposition": {
+          "type": "string",
+          "title": "Card image position",
+          "x-ms-dataverse-attribute": "vm_cardimageposition",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "vm_cardimageposition",
+          "maxLength": 20
+        },
         "vm_cardmessage": {
           "type": "string",
           "title": "Card message",
@@ -393,7 +441,8 @@
             "Completed",
             "PartiallyFailed",
             "Failed",
-            "Cancelled"
+            "Cancelled",
+            "Delivery paused"
           ],
           "x-ms-enum-values": [
             100000000,
@@ -402,7 +451,8 @@
             100000003,
             100000004,
             100000005,
-            100000006
+            100000006,
+            100000007
           ],
           "Color": [
             null,
@@ -501,6 +551,21 @@
           "x-ms-dataverse-attribute": "vm_sentcount",
           "x-ms-dataverse-type": "IntegerType",
           "x-ms-schema-name": "vm_sentcount"
+        },
+        "vm_showbranding": {
+          "type": "string",
+          "title": "Show card branding",
+          "x-ms-dataverse-attribute": "vm_showbranding",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "vm_showbranding",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ]
         },
         "vm_startedat": {
           "type": "string",

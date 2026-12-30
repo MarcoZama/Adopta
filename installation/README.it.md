@@ -132,16 +132,14 @@ Apri l'app **Admin** dell'edizione e vai in **Impostazioni / Settings**:
 
 1. Imposta nome della configurazione, titolo dell'app e nome visualizzato
    dell'agente.
-2. Scegli la lingua predefinita dell'interfaccia. Non cambia la lingua fissa
-   degli agenti dell'edizione o delle nuove card pianificate.
-3. Inserisci l'URL SharePoint della knowledge del Coach, se usata. Verifica
+2. Inserisci l'URL SharePoint della knowledge del Coach, se usata. Verifica
    l'accesso per gli utenti previsti.
-4. Lascia **Invii in Teams / Sending in Teams** bloccato.
-5. Crea o salva la configurazione e attendi il successo in
+3. Lascia **Invii in Teams / Sending in Teams** bloccato.
+4. Crea o salva la configurazione e attendi il successo in
    **Applicazione all'ambiente / Applied to the environment**. In caso di errore,
    controlla la cronologia delle esecuzioni di Apply Settings.
-6. Carica un logo, se necessario.
-7. In **Gruppi destinatari / Recipient groups**, aggiungi nome visualizzato,
+5. Carica un logo, se necessario.
+6. In **Gruppi destinatari / Recipient groups**, aggiungi nome visualizzato,
    Object ID Entra, tipo e stato attivo del gruppo di test.
 
 Mantieni una sola configurazione attiva per edizione. Non creare altri record
@@ -172,8 +170,8 @@ Prima di abilitare gli invii ordinari:
 
 - Apri entrambe le code app per ogni edizione installata: devono mostrare
   l'interfaccia, caricare i dati e usare le impostazioni dell'edizione corretta.
-- Verifica che il cambio di lingua dell'interfaccia non cambi la lingua fissa
-  degli agenti.
+- Verifica che interfaccia delle app e agenti siano nella lingua
+  dell'edizione.
 - Poni al Coach una domanda senza indicare ruolo o obiettivo: deve chiedere
   il chiarimento una volta, senza attesa prematura o domanda duplicata dal parent.
 - Rispondi e verifica che la conversazione riprenda correttamente.
@@ -184,7 +182,7 @@ Prima di abilitare gli invii ordinari:
   un test controllato sul piccolo gruppo. Pianifica una comunicazione, verifica
   la card Teams e i pulsanti di approfondimento, poi controlla lo storico.
 - Ripeti con l'altra edizione, se installata. Le nuove card IT restano italiane
-  e quelle EN inglesi, indipendentemente dalla lingua dell'interfaccia.
+  e quelle EN inglesi.
 - Dopo il test, blocca nuovamente gli invii fino all'approvazione del go-live.
 
 Alla messa in produzione verifica installazione dell'agente per i destinatari,

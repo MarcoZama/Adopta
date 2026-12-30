@@ -14,6 +14,9 @@
     "@fluentui/react-components": "9.74.9",
     "@fluentui/react-icons": "2.0.344",
     "@microsoft/power-apps": "1.5.0",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

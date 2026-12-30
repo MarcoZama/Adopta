@@ -19,7 +19,8 @@ export const Vm_adoptacommunicationsvm_communicationstatus = {
   100000003: 'Completed',
   100000004: 'PartiallyFailed',
   100000005: 'Failed',
-  100000006: 'Cancelled'
+  100000006: 'Cancelled',
+  100000007: 'Delivery paused'
 } as const;
 export type Vm_adoptacommunicationsvm_communicationstatus = keyof typeof Vm_adoptacommunicationsvm_communicationstatus;
 
@@ -34,6 +35,12 @@ export interface Vm_adoptacommunicationsBase {
   vm_body?: string;
   vm_buttonlabel?: string;
   vm_cardjson?: string;
+  vm_cardblocks?: string;
+  vm_cardbrandingimage?: string;
+  vm_cardbrandingtype?: string;
+  vm_cardimage?: string;
+  vm_cardimagealt?: string;
+  vm_cardimageposition?: string;
   vm_cardmessage?: string;
   vm_communicationstatus?: Vm_adoptacommunicationsvm_communicationstatus;
   vm_completedat?: string;
@@ -46,6 +53,7 @@ export interface Vm_adoptacommunicationsBase {
   vm_recipientcount?: number;
   vm_scheduledat?: string;
   vm_sentcount?: number;
+  vm_showbranding?: boolean;
   vm_startedat?: string;
   vm_timezone?: string;
   vm_title?: string;

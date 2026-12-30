@@ -25,6 +25,9 @@ export interface Vm_adoptasettingsBase {
   vm_appliedon?: string;
   vm_applystatus?: string;
   vm_apptitle?: string;
+  vm_cardbanner?: string;
+  vm_cardbannerurl?: string;
+  vm_cardbrandingtype?: string;
   vm_coachknowledgeurl?: string;
   vm_defaultlanguage?: string;
   vm_logo?: string;

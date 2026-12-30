@@ -128,15 +128,13 @@ permissions if settings are saved but not applied.
 Open the edition's **Admin** app and go to **Settings**:
 
 1. Set the configuration name, application title, and agent display name.
-2. Choose the default app interface language. This does **not** change the
-   fixed language of the edition's agents or newly scheduled cards.
-3. Enter the Coach's SharePoint knowledge URL, if used. Verify access for the
+2. Enter the Coach's SharePoint knowledge URL, if used. Verify access for the
    intended users.
-4. Leave **Sending in Teams** blocked.
-5. Create or save the configuration and wait for **Applied to the environment**
+3. Leave **Sending in Teams** blocked.
+4. Create or save the configuration and wait for **Applied to the environment**
    to report success. Investigate failures in Apply Settings run history.
-6. Upload a logo if required.
-7. In **Recipient groups**, add the test group's display name, Entra object ID,
+5. Upload a logo if required.
+6. In **Recipient groups**, add the test group's display name, Entra object ID,
    type, and active status.
 
 Maintain one active configuration record per edition. Do not create additional
@@ -166,7 +164,7 @@ Before enabling regular delivery:
 
 - Open both code apps for every installed edition; confirm they show their UI,
   load data, and use the correct edition's settings.
-- Check that the UI language switch does not change the agents' fixed language.
+- Check that the app interface and the agents use the edition's language.
 - Ask the Coach a question with a missing role or goal: it should clarify once,
   without a premature waiting message or a duplicate question from the parent.
 - Answer the clarification and verify that the conversation resumes correctly.
@@ -177,7 +175,7 @@ Before enabling regular delivery:
   controlled test to the small test group. Schedule a communication, verify its
   Teams card and follow-up buttons, and inspect delivery history.
 - Repeat for the other edition if installed. New IT cards stay Italian and new
-  EN cards stay English, regardless of the app interface language.
+  EN cards stay English.
 - Block sending again after the test until go-live is approved.
 
 At go-live, verify recipient installation, active groups, flow readiness, and

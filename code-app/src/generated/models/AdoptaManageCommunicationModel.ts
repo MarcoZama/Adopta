@@ -7,6 +7,8 @@ export interface ManualTriggerInput {
   // Identifier of the saved communication.
   text: string;
   text_1: string;
+  text_2?: string;
+  text_3?: string;
 }
 
 export interface ResponseActionOutput {

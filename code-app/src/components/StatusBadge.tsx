@@ -12,6 +12,7 @@ const communicationColor: Record<number, BadgeColor> = {
   [CommunicationStatus.PartiallyFailed]: "severe",
   [CommunicationStatus.Failed]: "danger",
   [CommunicationStatus.Cancelled]: "subtle",
+  [CommunicationStatus.Paused]: "warning",
 };
 
 const deliveryColor: Record<number, BadgeColor> = {

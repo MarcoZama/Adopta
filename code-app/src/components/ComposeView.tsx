@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
+  Checkbox,
   Dropdown,
   Field,
   Input,
@@ -21,7 +22,9 @@ import {
   Add20Regular,
   ArrowClockwise20Regular,
   CalendarCancel20Regular,
+  Copy20Regular,
   Delete20Regular,
+  Edit20Regular,
   Link20Regular,
   MoreHorizontal20Regular,
   People20Regular,
@@ -35,6 +38,7 @@ import {
   listAudienceGroups,
   listCommunications,
   manageCommunication,
+  rescheduleCommunication,
   saveCommunication,
   scheduleCommunication,
   syncAudience,
@@ -43,6 +47,9 @@ import { CommunicationStatus, type AudienceGroup, type Branding, type CardLangua
 import { toLanguage, useI18n } from "../i18n";
 import { edition } from "../../../shared/edition";
 import { addDays, combineLocal, formatDateTime, HOURS, HTTPS_LINK, MINUTES, toDateInput, twoDigits } from "../lib/format";
+import { isEmbeddedImage } from "../lib/image";
+import { ImageField } from "./ImageField";
+import { RichTextEditor } from "./RichTextEditor";
 import { errorMessage, type Notify } from "../lib/notify";
 import { CardPreview } from "./CardPreview";
 import { CommunicationList } from "./CommunicationList";
@@ -54,6 +61,13 @@ import { CommunicationBadge } from "./StatusBadge";
 interface FormState {
   title: string;
   body: string;
+  format: string;
+  image: string;
+  imageAlt: string;
+  cardBrandingImage: string;
+  cardBrandingType: "logo" | "banner";
+  showBranding: boolean;
+  imagePosition: "before" | "after";
   link: string;
   cardMessage: string;
   language: CardLanguage;
@@ -63,10 +77,17 @@ interface FormState {
   minute: string;
 }
 
-function emptyForm(language: CardLanguage): FormState {
+function emptyForm(language: CardLanguage, branding: Branding): FormState {
   return {
     title: "",
     body: "",
+    format: "",
+    image: "",
+    imageAlt: "",
+    cardBrandingImage: branding.cardImage ?? "",
+    cardBrandingType: branding.cardImageType ?? "logo",
+    showBranding: true,
+    imagePosition: "before",
     link: "",
     cardMessage: "",
     language,
@@ -77,11 +98,22 @@ function emptyForm(language: CardLanguage): FormState {
   };
 }
 
-function formFrom(item: Communication, audienceIds: string[]): FormState {
+function formFrom(item: Communication, audienceIds: string[], branding: Branding): FormState {
   const scheduled = item.vm_scheduledat ? new Date(item.vm_scheduledat) : undefined;
   return {
     title: item.vm_title ?? "",
     body: item.vm_body ?? "",
+    format: item.vm_cardblocks ?? "",
+    image: item.vm_cardimage ?? "",
+    imageAlt: item.vm_cardimagealt ?? "",
+    cardBrandingImage: item.vm_cardbrandingimage ?? branding.cardImage ?? "",
+    cardBrandingType: item.vm_cardbrandingtype === "banner"
+      ? "banner"
+      : item.vm_cardbrandingtype === "logo"
+        ? "logo"
+        : branding.cardImageType ?? "logo",
+    showBranding: item.vm_showbranding !== false,
+    imagePosition: item.vm_cardimageposition === "after" ? "after" : "before",
     link: item.vm_link ?? "",
     cardMessage: item.vm_cardmessage ?? "",
     // Communications created before 1.0.0.12 have no language: their card is Italian.
@@ -89,7 +121,7 @@ function formFrom(item: Communication, audienceIds: string[]): FormState {
       ? edition().language
       : toLanguage(item.vm_language) ?? "it",
     audienceIds,
-    date: toDateInput(scheduled ?? addDays(new Date(), 1)),
+    date: scheduled ? toDateInput(scheduled) : "",
     hour: scheduled ? twoDigits(scheduled.getHours()) : "09",
     minute: scheduled ? twoDigits(scheduled.getMinutes()) : "00",
   };
@@ -100,6 +132,13 @@ function normalized(form: FormState) {
   return JSON.stringify({
     title: form.title.trim(),
     body: form.body.replace(/\r\n/g, "\n"),
+    format: form.format,
+    image: form.image.trim(),
+    imageAlt: form.imageAlt.trim(),
+    cardBrandingImage: form.cardBrandingImage,
+    cardBrandingType: form.cardBrandingType,
+    showBranding: form.showBranding,
+    imagePosition: form.imagePosition,
     link: form.link.trim(),
     cardMessage: form.cardMessage.trim(),
     language: form.language,
@@ -129,22 +168,25 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<Communication>();
-  const [form, setForm] = useState<FormState>(() => emptyForm(newLanguage));
+  const [form, setForm] = useState<FormState>(() => emptyForm(newLanguage, branding));
   const [saved, setSaved] = useState<string>();
   const [pending, setPending] = useState<PendingAction>();
   const [discard, setDiscard] = useState<() => void>();
   const [running, setRunning] = useState(false);
-  const [action, setAction] = useState<"save" | "schedule">();
+  const [action, setAction] = useState<"save" | "schedule" | "reschedule" | "reopen" | "pause">();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
   const status = selected?.vm_communicationstatus;
-  const isDraft = !selected || status === CommunicationStatus.Draft;
+  const paused = status === CommunicationStatus.Paused;
+  const isDraft = !selected || status === CommunicationStatus.Draft || paused;
   const editable = !busy && isDraft;
-  const dirty = isDraft && saved !== undefined && saved !== normalized(form);
+  const canReschedule = status === CommunicationStatus.Scheduled && !selected?.vm_startedat;
+  const dirty = (isDraft || canReschedule) && saved !== undefined && saved !== normalized(form);
   const canDelete =
     !!selected && (status === CommunicationStatus.Draft || (status === CommunicationStatus.Cancelled && !selected.vm_startedat));
   const canCancel = !!selected && status === CommunicationStatus.Scheduled;
+  const canReopen = !!selected && status === CommunicationStatus.Cancelled && !selected.vm_startedat;
 
   useEffect(() => onDirtyChange(editing && dirty), [editing, dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
@@ -154,16 +196,16 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
   /** Runs `next` now, or after the user agrees to discard the unsaved changes. */
   const leave = (next: () => void) => (dirty ? setDiscard(() => next) : next());
 
-  const open = useCallback(async (item: Communication) => {
-    const audienceIds = await getAudienceIds(item.vm_adoptacommunicationid);
-    const next = formFrom(item, audienceIds);
+  const open = useCallback(async (id: string) => {
+    const [item, audienceIds] = await Promise.all([getCommunication(id), getAudienceIds(id)]);
+    const next = formFrom(item, audienceIds, branding);
     setSelected(item);
     setForm(next);
     setSaved(normalized(next));
-  }, []);
+  }, [branding]);
 
   const startNew = () => {
-    const next = emptyForm(newLanguage);
+    const next = emptyForm(newLanguage, branding);
     setSelected(undefined);
     setForm(next);
     setSaved(normalized(next));
@@ -177,12 +219,11 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
         const [list, audience] = await Promise.all([listCommunications(), listAudienceGroups()]);
         setItems(list);
         setGroups(audience);
-        if (selectId) {
-          const fresh = list.find((c) => c.vm_adoptacommunicationid === selectId) ?? (await getCommunication(selectId));
-          await open(fresh);
-        }
+        if (selectId) await open(selectId);
+        return true;
       } catch (err) {
         notify(errorMessage(err), "error");
+        return false;
       } finally {
         setLoading(false);
       }
@@ -197,7 +238,7 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
   const select = async (item: Communication) => {
     setBusy(true);
     try {
-      await open(item);
+      await open(item.vm_adoptacommunicationid);
       setEditing(true);
     } catch (err) {
       notify(errorMessage(err), "error");
@@ -209,21 +250,44 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
   const save = async () => {
     if (!form.title.trim() || !form.body.trim()) return notify(t.compose.missingText, "error");
     if (form.link.trim() && !HTTPS_LINK.test(form.link.trim())) return notify(t.compose.invalidLink, "error");
+    if (form.body.length > 20000 || form.format.length > 100000) return notify(t.compose.bodyTooLong, "error");
+    const image = form.image.trim();
+    if (image && !isEmbeddedImage(image) && !HTTPS_LINK.test(image)) return notify(t.compose.invalidImageLink, "error");
+    if (form.showBranding && form.cardBrandingImage && !isEmbeddedImage(form.cardBrandingImage) && !HTTPS_LINK.test(form.cardBrandingImage)) {
+      return notify(t.compose.invalidImageLink, "error");
+    }
     const scheduledAt = combineLocal(form.date, form.hour, form.minute);
-    if (!scheduledAt) return notify(t.compose.invalidDate, "error");
+    if (form.date && !scheduledAt) return notify(t.compose.invalidDate, "error");
+    if (paused && (!scheduledAt || scheduledAt.getTime() <= Date.now() ||
+      toDateInput(scheduledAt) !== form.date || twoDigits(scheduledAt.getHours()) !== form.hour ||
+      twoDigits(scheduledAt.getMinutes()) !== form.minute)) {
+      return notify(t.compose.futureDateRequired, "error");
+    }
 
     setBusy(true);
     setAction("save");
     let id = selected?.vm_adoptacommunicationid;
     try {
-      id = await saveCommunication({ ...form, scheduledAt }, id);
+      id = await saveCommunication({ ...form, scheduledAt: scheduledAt ?? null }, id);
       await syncAudience(id, form.audienceIds, groups);
-      await load(id);
-      notify(t.compose.saved, "success");
     } catch (err) {
       // The draft may exist even if a group link failed: reload it so a retry updates it.
       if (id) await load(id);
       notify(t.compose.saveIncomplete(errorMessage(err)), "error");
+      setBusy(false);
+      setAction(undefined);
+      return;
+    }
+    try {
+      if (paused) {
+        const result = await scheduleCommunication(id);
+        if (await load(id)) notify(flowText(result.message), result.success ? "success" : "error");
+      } else if (await load(id)) {
+        notify(t.compose.saved, "success");
+      }
+    } catch (err) {
+      await load(id);
+      notify(t.compose.scheduleNotConfirmed(errorMessage(err)), "error");
     } finally {
       setBusy(false);
       setAction(undefined);
@@ -233,6 +297,7 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
   const schedule = async () => {
     if (!selected) return;
     if (dirty) return notify(t.compose.saveBeforeSchedule, "warning");
+    if (!selected.vm_scheduledat) return notify(t.compose.invalidDate, "error");
     setBusy(true);
     setAction("schedule");
     try {
@@ -241,6 +306,68 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
       notify(flowText(result.message), result.success ? "success" : "error");
     } catch (err) {
       notify(t.compose.scheduleNotConfirmed(errorMessage(err)), "error");
+    } finally {
+      setBusy(false);
+      setAction(undefined);
+    }
+  };
+
+  const duplicate = async (item: Communication) => {
+    setBusy(true);
+    let id: string | undefined;
+    try {
+      const sourceId = item.vm_adoptacommunicationid;
+      const [source, audienceIds] = await Promise.all([getCommunication(sourceId), getAudienceIds(sourceId)]);
+      const draft = formFrom(source, audienceIds, branding);
+      id = await saveCommunication({
+        ...draft,
+        title: t.compose.copyTitle(draft.title || t.common.untitled).slice(0, 500),
+        scheduledAt: null,
+      });
+      await syncAudience(id, [...new Set(audienceIds)], groups);
+      if (await load(id)) notify(t.compose.duplicated, "success");
+    } catch (err) {
+      if (id) await load(id);
+      notify(t.compose.saveIncomplete(errorMessage(err)), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reschedule = async () => {
+    if (!selected || !canReschedule || !dirty) return;
+    const when = combineLocal(form.date, form.hour, form.minute);
+    if (!when || when.getTime() <= Date.now() ||
+      toDateInput(when) !== form.date || twoDigits(when.getHours()) !== form.hour || twoDigits(when.getMinutes()) !== form.minute) {
+      return notify(t.compose.futureDateRequired, "error");
+    }
+    setBusy(true);
+    setAction("reschedule");
+    try {
+      const result = await rescheduleCommunication(selected.vm_adoptacommunicationid, when);
+      if (!result.success || await load(selected.vm_adoptacommunicationid)) {
+        notify(flowText(result.message), result.success ? "success" : "error");
+      }
+    } catch (err) {
+      notify(t.compose.scheduleNotConfirmed(errorMessage(err)), "error");
+    } finally {
+      setBusy(false);
+      setAction(undefined);
+    }
+  };
+
+  const edit = async () => {
+    if (!selected || (!canReopen && !canReschedule)) return;
+    const id = selected.vm_adoptacommunicationid;
+    const operation = canReopen ? "reopen" : "pause";
+    setBusy(true);
+    setAction(operation);
+    try {
+      const result = await manageCommunication(id, operation);
+      if (await load(id)) notify(flowText(result.message), result.success ? "success" : "error");
+    } catch (err) {
+      await load(id);
+      notify(t.operationNotConfirmed(errorMessage(err)), "error");
     } finally {
       setBusy(false);
       setAction(undefined);
@@ -384,7 +511,10 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
                       {t.common.refresh}
                     </MenuItem>
                     <MenuDivider />
-                    <MenuItem icon={<CalendarCancel20Regular />} disabled={!canCancel} onClick={() => setPending("cancel")}>
+                    <MenuItem icon={<Copy20Regular />} onClick={() => leave(() => void duplicate(selected))}>
+                      {t.compose.duplicate}
+                    </MenuItem>
+                    <MenuItem icon={<CalendarCancel20Regular />} disabled={!canCancel} onClick={() => leave(() => setPending("cancel"))}>
                       {t.compose.cancelTitle}
                     </MenuItem>
                     <MenuItem icon={<Delete20Regular />} disabled={!canDelete} onClick={() => setPending("delete")}>
@@ -394,23 +524,39 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
                 </MenuPopover>
               </Menu>
             )}
-            <Tooltip content={t.compose.scheduleHint} relationship="description">
+            {!paused && <Tooltip content={t.compose.scheduleHint} relationship="description">
               <Button icon={<Send20Regular />} disabled={busy || !selected || !isDraft} onClick={() => void schedule()}>
                 {action === "schedule" ? t.common.wait : t.compose.schedule}
               </Button>
-            </Tooltip>
-            <Button appearance="primary" icon={<Save20Regular />} disabled={!editable} onClick={() => void save()}>
-              {action === "save" ? t.common.wait : t.compose.saveDraft}
-            </Button>
+            </Tooltip>}
+            {canReschedule && (
+              <Button appearance="primary" icon={<Save20Regular />} disabled={busy || !dirty} onClick={() => void reschedule()}>
+                {action === "reschedule" ? t.common.wait : t.compose.reschedule}
+              </Button>
+            )}
+            {canReschedule || canReopen ? (
+              <Button appearance={canReschedule ? "secondary" : "primary"} icon={<Edit20Regular />} disabled={busy} onClick={() => leave(() => void edit())}>
+                {action === "reopen" || action === "pause" ? t.common.wait : t.compose.reopen}
+              </Button>
+            ) : (
+              <Button appearance="primary" icon={<Save20Regular />} disabled={!editable} onClick={() => void save()}>
+                {action === "save" ? t.common.wait : paused ? t.compose.saveAndReschedule : t.compose.saveDraft}
+              </Button>
+            )}
           </div>
         }
       />
 
-      {!isDraft && (
+      {paused ? (
+        <MessageBar intent="warning">
+          <MessageBarBody>{t.compose.pausedHint}</MessageBarBody>
+        </MessageBar>
+      ) : !isDraft && (
         <MessageBar intent="info">
           <MessageBarBody>
-            {t.compose.locked(t.communicationStatus[status ?? -1]?.toLowerCase() ?? "")}
+            {canReschedule ? t.compose.scheduledLocked : t.compose.locked(t.communicationStatus[status ?? -1]?.toLowerCase() ?? "")}
             {canCancel && t.compose.lockedCancel}
+            {canReopen && t.compose.reopenHint}
           </MessageBarBody>
         </MessageBar>
       )}
@@ -427,14 +573,26 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
                   onChange={(_, d) => update({ title: d.value })}
                 />
               </Field>
+              <Checkbox
+                checked={form.showBranding}
+                label={t.compose.showBranding}
+                onChange={(_, data) => update({ showBranding: data.checked === true })}
+              />
+              <Field label={t.compose.imagePosition}>
+                <Select value={form.imagePosition} onChange={(_, data) => update({ imagePosition: data.value === "after" ? "after" : "before" })}>
+                  <option value="before">{t.compose.imageBefore}</option>
+                  <option value="after">{t.compose.imageAfter}</option>
+                </Select>
+              </Field>
+              <ImageField image={form.image} alt={form.imageAlt} onChange={update} />
               <Field label={t.compose.bodyField} required>
-                <Textarea
-                  value={form.body}
-                  maxLength={20000}
-                  rows={6}
-                  resize="vertical"
+                <RichTextEditor
+                  body={form.body}
+                  format={form.format}
+                  disabled={!editable}
+                  label={t.compose.bodyField}
                   placeholder={t.compose.bodyPlaceholder(agentName)}
-                  onChange={(_, d) => update({ body: d.value })}
+                  onChange={(body, format) => update({ body, format })}
                 />
               </Field>
               <Field label={t.compose.cardLanguage} hint={t.compose.cardLanguageHint}>
@@ -479,6 +637,8 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
                   ))}
                 </Dropdown>
               </Field>
+            </fieldset>
+            <fieldset className="fields" disabled={busy || (!isDraft && !canReschedule)}>
               <div className="field-when" role="group" aria-label={t.compose.whenLabel}>
                 <Field label={t.compose.date}>
                   <Input type="date" value={form.date} onChange={(_, d) => update({ date: d.value })} />
@@ -507,6 +667,13 @@ export function ComposeView({ branding, busy, setBusy, notify, onRefreshGate, on
           logoUrl={branding.logoUrl}
           title={form.title}
           body={form.body}
+          format={form.format}
+          image={form.image}
+          imageAlt={form.imageAlt}
+          brandingImage={form.cardBrandingImage}
+          brandingType={form.cardBrandingType}
+          showBranding={form.showBranding}
+          imagePosition={form.imagePosition}
           cardMessage={form.cardMessage}
           language={form.language}
         />

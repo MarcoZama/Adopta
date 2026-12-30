@@ -12,8 +12,9 @@ import {
   type QueryOptions,
   type TableService,
 } from "./generated";
-import { text, toLanguage } from "../i18n";
+import { text } from "../i18n";
 import { edition } from "../../../shared/edition";
+import { compressImage, toDataUrl, MAX_BRANDING_IMAGE_CHARS } from "../lib/image";
 import {
   CommunicationStatus,
   type AudienceGroup,
@@ -52,6 +53,18 @@ const COMMUNICATION_COLUMNS = [
   "createdon",
 ];
 
+// Read for one communication only: an embedded image would weigh down the lists.
+const DETAIL_COLUMNS = [
+  ...COMMUNICATION_COLUMNS,
+  "vm_cardblocks",
+  "vm_cardimage",
+  "vm_cardimagealt",
+  "vm_cardbrandingimage",
+  "vm_cardbrandingtype",
+  "vm_cardimageposition",
+  "vm_showbranding",
+];
+
 function check<T>(result: IOperationResult<T>, action: string): T {
   if (!result.success) {
     throw new Error(`${action}: ${result.error?.message ?? text().common.unknownError}`);
@@ -81,7 +94,7 @@ export async function listCommunications(): Promise<Communication[]> {
 }
 
 export async function getCommunication(id: string): Promise<Communication> {
-  const result = await communications().get(id, { select: COMMUNICATION_COLUMNS });
+  const result = await communications().get(id, { select: DETAIL_COLUMNS });
   return check(result, text().repository.readCommunication) as Communication;
 }
 
@@ -108,6 +121,10 @@ export async function getAudienceIds(communicationId: string): Promise<string[]>
   return rows.map((row) => row._vm_audiencegroup_value ?? "").filter(Boolean);
 }
 
+function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "Device local time";
+}
+
 /**
  * Saves the draft fields and returns its ID. Nothing is sent: delivery starts only after
  * scheduling, when the dispatcher flow picks the communication up.
@@ -118,19 +135,28 @@ export async function saveCommunication(draft: DraftInput, existingId?: string):
     vm_name: title.slice(0, 100),
     vm_title: title,
     vm_body: draft.body,
+    vm_cardblocks: draft.format || null,
+    vm_cardimage: draft.image.trim() || null,
+    vm_cardimagealt: (draft.image.trim() && draft.imageAlt.trim()) || null,
+    vm_cardbrandingimage: draft.cardBrandingImage || null,
+    vm_cardbrandingtype: draft.cardBrandingType,
+    vm_cardimageposition: draft.imagePosition,
+    vm_showbranding: draft.showBranding,
     vm_link: draft.link.trim() || null,
     vm_cardmessage: draft.cardMessage.trim() || null,
     vm_language: edition().language,
-    vm_scheduledat: draft.scheduledAt.toISOString(),
-    vm_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Device local time",
-    vm_communicationstatus: CommunicationStatus.Draft,
+    vm_scheduledat: draft.scheduledAt?.toISOString() ?? null,
+    vm_timezone: draft.scheduledAt ? deviceTimeZone() : null,
   };
 
   if (existingId) {
     check(await communications().update(existingId, record), text().repository.saveDraft);
     return existingId;
   }
-  const created = check(await communications().create(record), text().repository.createDraft) as Communication;
+  const created = check(
+    await communications().create({ ...record, vm_communicationstatus: CommunicationStatus.Draft }),
+    text().repository.createDraft,
+  ) as Communication;
   return created.vm_adoptacommunicationid;
 }
 
@@ -177,6 +203,11 @@ export async function scheduleCommunication(id: string): Promise<FlowResponse> {
 
 export async function manageCommunication(id: string, operation: ManageOperation): Promise<FlowResponse> {
   return flowResponse(await manageFlow().Run(manageInput(id, operation)), text().repository.operation);
+}
+
+export async function rescheduleCommunication(id: string, scheduledAt: Date): Promise<FlowResponse> {
+  const input = manageInput(id, "reschedule", { scheduledAt: scheduledAt.toISOString(), timeZone: deviceTimeZone() });
+  return flowResponse(await manageFlow().Run(input), text().repository.operation);
 }
 
 export interface HistoryFilter {
@@ -242,7 +273,14 @@ export async function loadBranding(): Promise<Branding> {
   const service = settings();
   const rows = check(
     await service.getAll({
-      select: ["vm_adoptasettingid", "vm_apptitle", "vm_agentname", "vm_defaultlanguage"],
+      select: [
+        "vm_adoptasettingid",
+        "vm_apptitle",
+        "vm_agentname",
+        "vm_cardbrandingtype",
+        "vm_cardbanner",
+        "vm_cardbannerurl",
+      ],
       filter: "statecode eq 0",
       orderBy: ["createdon asc"],
       top: 1,
@@ -252,21 +290,30 @@ export async function loadBranding(): Promise<Branding> {
     vm_adoptasettingid: string;
     vm_apptitle?: string | null;
     vm_agentname?: string | null;
-    vm_defaultlanguage?: string | null;
+    vm_cardbrandingtype?: string | null;
+    vm_cardbanner?: string | null;
+    vm_cardbannerurl?: string | null;
   }[];
 
   const row = rows[0];
   const branding: Branding = {
     appTitle: row?.vm_apptitle?.trim() || DEFAULT_APP_TITLE,
     agentName: row?.vm_agentname?.trim() || DEFAULT_AGENT_NAME,
-    defaultLanguage: toLanguage(row?.vm_defaultlanguage),
+    cardImageType: row?.vm_cardbrandingtype === "banner" ? "banner" : "logo",
   };
+  if (branding.cardImageType === "banner") {
+    branding.cardImage = row?.vm_cardbannerurl?.trim() || row?.vm_cardbanner?.trim() || undefined;
+  }
   if (row && service.downloadImage) {
     try {
       const image = await service.downloadImage(row.vm_adoptasettingid, "vm_logo", true);
       if (image.success && image.data?.length) {
         const bytes = new Uint8Array(image.data);
-        branding.logoUrl = URL.createObjectURL(new Blob([bytes], { type: imageType(bytes) }));
+        const blob = new Blob([bytes], { type: imageType(bytes) });
+        branding.logoUrl = await toDataUrl(blob);
+        if (branding.cardImageType === "logo") {
+          branding.cardImage = await compressImage(blob, MAX_BRANDING_IMAGE_CHARS);
+        }
       }
     } catch {
       // No logo uploaded: the header shows the title only.

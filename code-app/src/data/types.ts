@@ -7,6 +7,7 @@ export const CommunicationStatus = {
   PartiallyFailed: 100000004,
   Failed: 100000005,
   Cancelled: 100000006,
+  Paused: 100000007,
 } as const;
 
 export const DeliveryStatus = {
@@ -29,6 +30,13 @@ export interface Communication {
   vm_body?: string | null;
   vm_link?: string | null;
   vm_cardmessage?: string | null;
+  vm_cardblocks?: string | null;
+  vm_cardimage?: string | null;
+  vm_cardimagealt?: string | null;
+  vm_cardbrandingimage?: string | null;
+  vm_cardbrandingtype?: string | null;
+  vm_cardimageposition?: string | null;
+  vm_showbranding?: boolean | null;
   vm_language?: string | null;
   vm_scheduledat?: string | null;
   vm_communicationstatus?: number | null;
@@ -67,8 +75,9 @@ export interface Branding {
   appTitle: string;
   agentName: string;
   logoUrl?: string;
+  cardImage?: string;
+  cardImageType?: "logo" | "banner";
   /** vm_defaultlanguage of Adopta Setting, when set. */
-  defaultLanguage?: CardLanguage;
 }
 
 /** Response of AdoptaScheduleCommunication and AdoptaManageCommunication. */
@@ -79,13 +88,22 @@ export interface FlowResponse {
   settingknown?: boolean;
 }
 
-export type ManageOperation = "status" | "enable" | "disable" | "delete" | "cancel";
+export type ManageOperation = "status" | "enable" | "disable" | "delete" | "cancel" | "reopen" | "pause";
 
 export interface DraftInput {
   title: string;
   body: string;
+  /** vm_cardblocks: formatting of the body, empty for plain text. */
+  format: string;
+  /** Public HTTPS link or embedded data URI. */
+  image: string;
+  imageAlt: string;
+  cardBrandingImage: string;
+  cardBrandingType: "logo" | "banner";
+  showBranding: boolean;
+  imagePosition: "before" | "after";
   link: string;
   cardMessage: string;
   language: CardLanguage;
-  scheduledAt: Date;
+  scheduledAt: Date | null;
 }

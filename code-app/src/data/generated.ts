@@ -16,6 +16,14 @@ export function scheduleInput(communicationId: string): Record<string, unknown> 
   return { text: communicationId };
 }
 
-export function manageInput(communicationId: string, operation: string): Record<string, unknown> {
-  return { text: communicationId, text_1: operation };
+export function manageInput(
+  communicationId: string,
+  operation: string,
+  schedule?: { scheduledAt: string; timeZone: string },
+): Record<string, unknown> {
+  return {
+    text: communicationId,
+    text_1: operation,
+    ...(schedule && { text_2: schedule.scheduledAt, text_3: schedule.timeZone }),
+  };
 }

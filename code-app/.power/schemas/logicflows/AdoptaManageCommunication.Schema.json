@@ -86,6 +86,20 @@
               "title": "Operation",
               "x-ms-content-hint": "TEXT",
               "x-ms-dynamically-added": true
+            },
+            "text_2": {
+              "type": "string",
+              "title": "ScheduledAtUtc",
+              "description": "New send date and time in UTC (ISO 8601).",
+              "x-ms-content-hint": "TEXT",
+              "x-ms-dynamically-added": true
+            },
+            "text_3": {
+              "type": "string",
+              "title": "TimeZone",
+              "description": "Device time zone used to enter the send time.",
+              "x-ms-content-hint": "TEXT",
+              "x-ms-dynamically-added": true
             }
           },
           "required": [

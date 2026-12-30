@@ -3,15 +3,15 @@
 ## Edizioni IT / EN (sorgenti 1.0.0.18)
 
 Un progetto, due build separate: `npm run build:it` produce `dist-it`,
-`npm run build:en` produce `dist-en`. Entrambe le interfacce restano IT/EN.
+`npm run build:en` produce `dist-en`. L'interfaccia è nella lingua dell'edizione.
 L'edizione e' visibile nell'intestazione e non puo' essere cambiata dall'utente.
 I binding condivisi in [shared](../shared/) selezionano tabelle, ID e flow
 prima della pubblicazione, senza modificare il testo libero delle comunicazioni.
 
 Gli agenti e le nuove card hanno la lingua fissa dell'edizione. La pianificazione
 salva anche `vm_language` coerentemente con la card; le card gia' pianificate
-mantengono il payload originale. `vm_defaultlanguage` ora riguarda soltanto il
-fallback delle app. La scelta UI precede lingua browser, fallback salvato ed edizione.
+mantengono il payload originale. La colonna `vm_defaultlanguage` resta in
+Dataverse ma le app non la usano.
 
 `npm run build` resta un alias IT; il `power.config.json` presente e' IT e usa
 `dist-it`. Non eseguire un push EN con tale configurazione. Il setup EN e' bloccato
@@ -27,8 +27,8 @@ L'app per comporre e inviare le comunicazioni. Dalla 1.0.0.11 sostituisce l'app 
 - pianificazione con *AdoptaScheduleCommunication*;
 - eliminazione, annullamento della pianificazione e interruttore globale degli invii con *AdoptaManageCommunication*;
 - storico con esiti per destinatario e diagnostica. Chi non ha ricevuto la card perché non ha l'agente installato in Teams ha l'esito *Agente non installato*, con contatore e istruzioni;
-- interfaccia in italiano o in inglese, con il selettore **IT / EN** nella barra laterale. La scelta resta nel browser; senza scelta vale la lingua del browser, poi la *Lingua predefinita* di *Adopta Setting*. I testi sono in `src/i18n/messages.ts`, che traduce anche i messaggi italiani dei flow;
-- *Lingua della card* in sola lettura: le nuove card usano l'edizione installata; non la lingua selezionata nell'interfaccia.
+- interfaccia nella lingua dell'edizione installata, senza selettore. I testi sono in `src/i18n/messages.ts`, che traduce anche i messaggi italiani dei flow;
+- *Lingua della card* in sola lettura: le nuove card usano l'edizione installata.
 
 Titolo, nome dell'agente e logo vengono letti da *Adopta Setting*, configurata nella code app *Adopta Admin (code app)* (vedi [admin-app/README.md](../admin-app/README.md)).
 
